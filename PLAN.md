@@ -62,6 +62,16 @@ set up, patch history endpoints checked (`notes/patch_history.md`).
       blank). A daily request cap was found during the download. Pages 873–948 were fetched
       again once, as files 949–1024 (identical apart from `player_token`; dropped by the
       parsers; see SPIROMETRY.md). Download log checked 2026-09-28: no other overlap.*
+- [ ] Per-build refresh and sealed copy (CC tooling, Phil runs; triage U). Done when the open
+      builds are downloaded and parsed into `data/runs_v2/`, the sealed builds are downloaded
+      and checksummed, and the part 3 comparison is in `triage/TRIAGE.md`.
+      *Status (2026-11-30): `scripts/fetch_builds.py` written and tested offline (fake
+      server: checksum, resume, skip, failures, 429); the live test on the `-rc` builds got
+      HTTP 404 for every static file from the CC sandbox (the full dump too), so nothing was
+      downloaded. Manifest of 2026-11-30: 33 open files, 8.01 GB, 2,402,036 runs; 14 sealed,
+      3.61 GB, 930,996 runs. Next: Phil runs `--open` and `--sealed` on his Mac, then the
+      v2 build, then CC runs `u_refresh.py --part 3`. `builds.csv` rows for v0.111.1,
+      v0.113.0, v0.113.1, v0.114.0 wait for the wiki pages (reference/raw/ closed).*
 - [ ] Card patch dataset (CC): `reference/builds.csv`, `reference/card_changes.csv`,
       excluded fields, text-only changes. Done when merged and Phil has reviewed the
       whitelist, the text-only list, and the build mapping.
@@ -143,7 +153,12 @@ Final build on the complete snapshot (Phil, 2026-10-09 21:18 UTC, parser 1.7.0):
 anything is refitted on it, `data/analysis/` (the 1,873-page fits) was copied to
 `data/analysis_p1873/`. Final rerun on it (`scripts/final_rerun.sh`, 2026-10-09 22:40 to
 2026-10-10 00:17 UTC, 5,852 s, no errors): `data/analysis/`, `data/analysis/writeup/` and
-`results/` now come from the 2,071-page build; `triage/out/` stays on the 1,873-page one.*
+`results/` now come from the 2,071-page build; `triage/out/` stays on the 1,873-page one.
+Parser 1.8.0 (CC, 2026-11-30, triage U): per-build input (`--builds-dir`, parts of 1,000
+lines, `source_file` / `source_line`, output `data/runs_v2/`) and the seal on builds after
+v0.107.1 (skipped unless `--include-sealed`). On 2 fetched pages (2,000 open records) it
+reproduces parser 1.7.0 on all 41 data keys of `build_info` and every row of the seven
+tables and views. Not yet run on per-build files.*
 
 ### 4. Treatment table — CC
 *Status: reference tables built (PR), `python -m spirometry.treatment`:
@@ -327,6 +342,15 @@ patch's τ². Results in `triage/TRIAGE.md`; a line for SPIROMETRY.md's open que
 proposed there and not applied. Open: the wiki patch-note pages (`reference/raw/wiki/`) are
 needed for relic timing. Not committed (git not attempted, as instructed). Next: Phil
 reviews the section.*
+*Status (CC, 2026-11-30): triage section U (per-build export files: open-build refresh and a
+sealed copy of Major Update 3; data tooling, no fits). Rules written first in
+`triage/TRIAGE.md`. Done: `spirometry.blind` (seal at v0.107.1, guards in did, wins,
+strength, sensitivity, export, triage loaders), `scripts/fetch_builds.py`, parser 1.8.0, the
+disclosure list (`triage/out_final/u_disclosure.csv`; SPIROMETRY.md, "Blinding: sealed
+builds"). Open: the downloads and the v2 build (Phil), part 3 (`u_refresh.py --part 3`,
+after them), the post-v0.107.1 `builds.csv` rows (wiki pages), `.gitignore` lines (the
+sandbox can't write it). No factor, number, guide, `results/` or headline change. Not
+committed (git not attempted, as instructed).*
 1. **Offer-rate check** (design validity): a patch shouldn't move how often a card is offered.
    If it does, something else changed (card pool, rarity) and that card's comparison is suspect.
 2. **Pick-rate DiD for numeric tweaks** — the minimum result.
@@ -1708,3 +1732,21 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   on pooled beta builds (R's units start at v0.104.0); v0.99.0-beta is left out because no
   card has a version on it. Rarity in T's tables is the window's, not today's. Added after
   the rules: the under-offered-cards table (30 cards, six per character).
+- Builds after v0.107.1 are sealed (Phil, 2026-11-30, triage U): nothing is computed from a
+  record of v0.108.0 or later (rc builds and later builds included) until the Major Update 3
+  predictions are committed. Allowed: manifest metadata, checksums, `builds.csv` metadata.
+  `spirometry.blind.assert_open` guards every loader, fit, placebo, export and triage helper
+  that takes builds; the run build skips sealed files and records unless `--include-sealed`.
+  CC's choices: version order puts a pre-release before its release; a build id that isn't a
+  version is sealed (fail closed); the seal is lifted only by editing `SEALED_AFTER` in a
+  commit; `db.derived_colors` counts open builds only (rerun `i_fake_patch.py --check`);
+  `export.play_dates` is left pooled over all builds so `results/` doesn't change, and is on
+  the disclosure list.
+- Per-build export files (triage U, 2026-11-30): the open builds are refreshed from Spire
+  Codex's per-build files (manifest + sha256) into `data/runs_v2/`, beside the untouched
+  `data/runs/`. Parser 1.8.0: parts of 1,000 lines, `source_file` / `source_line` instead of
+  `source_page` / `source_line`, copies ordered by file name then line, dedup on `run_hash`
+  as before. Page builds drop sealed records by default; reproducing the 2,071-page
+  `build_info` needs `--include-sealed`. `builds.csv` is not extended until the wiki pages
+  for v0.111.1–v0.114.0 are cached (no guessed or blank rows: a row makes a build
+  `released`).

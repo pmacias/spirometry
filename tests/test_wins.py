@@ -17,7 +17,7 @@ from spirometry import did, wins
 
 CARDS = [f"C{i}" for i in range(10)]
 X = "C0"
-RELEASE = {"v1": pd.Timestamp("2026-04-16"), "v2": pd.Timestamp("2026-05-07")}
+RELEASE = {"v0.1.0": pd.Timestamp("2026-04-16"), "v0.2.0": pd.Timestamp("2026-05-07")}
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +69,7 @@ def synth(n=20000, S=12, K=3, effect=0.1, x_weight=3.0, skill_pick=1.0, skill_wi
     sigmoid(0.3 + skill_pick u), choosing among the three with weight x_weight for X (C0)
     and 1 for the others: skill raises picking. Win probability (linear, clipped):
     0.3 + skill_win u + effect x (X taken on one of the first K screens). Weeks 0-5, builds
-    v1/v2, ascension 0-9 and tagged uploaders (30%) have no effect. Returns (runs, offers).
+    v0.1.0/v2, ascension 0-9 and tagged uploaders (30%) have no effect. Returns (runs, offers).
 
     Options (off by default; they draw from a second generator, so the default runs are
     the same with or without them):
@@ -116,7 +116,7 @@ def synth(n=20000, S=12, K=3, effect=0.1, x_weight=3.0, skill_pick=1.0, skill_wi
     picked &= reached[:, :, None]
     x_early = ((card == 0) & picked)[:, :K].any(axis=(1, 2))
     p = np.clip(0.3 + skill_win * u + effect * x_early, 0.01, 0.99)
-    build = np.where(rng.random(n) < 0.5, "v1", "v2")
+    build = np.where(rng.random(n) < 0.5, "v0.1.0", "v0.2.0")
     week = rng.integers(0, 6, n)
     start = pd.Series(build).map(RELEASE) + pd.to_timedelta(week * 7 + 1, unit="D")
     runs = pd.DataFrame(dict(
@@ -136,14 +136,14 @@ def synth(n=20000, S=12, K=3, effect=0.1, x_weight=3.0, skill_pick=1.0, skill_wi
 
 @pytest.fixture(scope="module")
 def planted(ref):
-    return wins.load_early(fake_db(*synth(effect=0.1, seed=1)), "ironclad", ["v1", "v2"],
+    return wins.load_early(fake_db(*synth(effect=0.1, seed=1)), "ironclad", ["v0.1.0", "v0.2.0"],
                            ref=ref)
 
 
 @pytest.fixture(scope="module")
 def null(ref):
     # IV z-scores over seeds 2-11 of this design: -1.5 to 2.5 (seed 2 is the 2.5)
-    return wins.load_early(fake_db(*synth(effect=0.0, seed=7)), "ironclad", ["v1", "v2"],
+    return wins.load_early(fake_db(*synth(effect=0.0, seed=7)), "ironclad", ["v0.1.0", "v0.2.0"],
                            ref=ref)
 
 
@@ -184,8 +184,8 @@ def test_survival_bias_ever_offered_vs_first_k(ref):
     # comes out positive. The first-K design doesn't.
     runs, offers = synth(effect=0.0, seed=3)
     con = fake_db(runs, offers)
-    first_k = wins.load_early(con, "ironclad", ["v1", "v2"], K=3, ref=ref)
-    ever = wins.load_early(con, "ironclad", ["v1", "v2"], K=12, ref=ref)
+    first_k = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], K=3, ref=ref)
+    ever = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], K=12, ref=ref)
     a = wins.itt(first_k, X)
     e = wins.itt(ever, X, include_short_runs=True)
     assert within(a, 0.0)
@@ -203,8 +203,8 @@ def test_short_runs_default_vs_keeping_them(ref):
     kw = dict(effect=0.0, early_hazard=0.03, early_hazard_skill=1.5, lose_if_short=True,
               seed=11)
     con = fake_db(*synth(**kw))
-    d3 = wins.load_early(con, "ironclad", ["v1", "v2"], ref=ref)
-    d1 = wins.load_early(con, "ironclad", ["v1", "v2"], K=1, ref=ref)
+    d3 = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
+    d1 = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], K=1, ref=ref)
     assert (d3.runs.n_screens_reached < 3).mean() > 0.1
     assert not d3.runs.win[d3.runs.n_screens_reached < 3].any()
     assert within(wins.itt(d3, X), 0.0, 2.5)
@@ -222,8 +222,8 @@ def test_early_offer_that_kills_before_screen_k(ref):
     runs, offers = synth(effect=0.0, early_hazard=0.01, x_death=0.15, lose_if_short=True,
                          seed=12)
     con = fake_db(runs, offers)
-    d3 = wins.load_early(con, "ironclad", ["v1", "v2"], ref=ref)
-    d1 = wins.load_early(con, "ironclad", ["v1", "v2"], K=1, ref=ref)
+    d3 = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
+    d1 = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], K=1, ref=ref)
     early = offers[(offers.card_id == X) & (offers.floor <= 4)].run_key.unique()
     short = runs.set_index("run_key").floors_reached < 2 * 3 + 1
     assert short[early].mean() > short.drop(early).mean() + 0.1   # the offer kills
@@ -242,7 +242,7 @@ def test_screen_mix(ref):
     runs, offers = synth(effect=0.0, elite_rate=0.2, elite_skill=1.0,
                          x_offer_weight={"combat": 0.3, "elite": 3.0}, seed=22)
     con = fake_db(runs, offers)
-    data = wins.load_early(con, "ironclad", ["v1", "v2"], ref=ref)
+    data = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
     assert data.runs.screen_sources.astype(str).str.contains("elite").mean() > 0.3
     a0, a1 = wins.itt(data, X), wins.itt(data, X, screen_mix=True)
     b0, b1 = wins.iv(data, X), wins.iv(data, X, screen_mix=True)
@@ -256,9 +256,9 @@ def test_screen_mix(ref):
     c = wins.itt(data, "C1")
     assert 0.95 < wins.itt(data, "C1", screen_mix=True)["se"] / c["se"] < 1.05
     # run_all_cards takes screen_mix too
-    out0 = wins.run_all_cards(con, "ironclad", ["v1", "v2"], min_offered=100, data=data,
+    out0 = wins.run_all_cards(con, "ironclad", ["v0.1.0", "v0.2.0"], min_offered=100, data=data,
                               ref=ref).set_index("card_id")
-    out1 = wins.run_all_cards(con, "ironclad", ["v1", "v2"], min_offered=100, data=data,
+    out1 = wins.run_all_cards(con, "ironclad", ["v0.1.0", "v0.2.0"], min_offered=100, data=data,
                               screen_mix=True, ref=ref).set_index("card_id")
     assert out1.loc[X, "itt_beta"] == pytest.approx(a1["beta"])
     assert out0.loc[X, "itt_beta"] == pytest.approx(a0["beta"])
@@ -268,7 +268,7 @@ def test_screen_mix(ref):
 def test_one_row_per_run(ref):
     # The fits use HC1 errors without clustering: one row per run, or refuse.
     runs, offers = synth(n=500, seed=13)
-    data = wins.load_early(fake_db(runs, offers), "ironclad", ["v1", "v2"], ref=ref)
+    data = wins.load_early(fake_db(runs, offers), "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
     assert data.runs.run_key.is_unique and wins.run_frame(data, X).run_key.is_unique
     doubled = wins.Early(pd.concat([data.runs, data.runs.iloc[:3]]), data.offers, data.K)
     with pytest.raises(ValueError, match="more than one row"):
@@ -277,12 +277,12 @@ def test_one_row_per_run(ref):
     # rows would merge in the GROUP BY)
     dup = pd.concat([runs, runs.iloc[:2].assign(ascension=11)])
     with pytest.raises(ValueError, match="more than one row"):
-        wins.load_early(fake_db(dup, offers), "ironclad", ["v1", "v2"], ref=ref)
+        wins.load_early(fake_db(dup, offers), "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
 
 
 def test_weak_instrument(ref):
     data = wins.load_early(fake_db(*synth(x_weight=0.0003, effect=0.0, seed=4)), "ironclad",
-                           ["v1", "v2"], ref=ref)
+                           ["v0.1.0", "v0.2.0"], ref=ref)
     f = wins.first_stage(data, X)
     assert f["F"] < 10 and f["weak"]
     assert wins.iv(data, X)["weak"]
@@ -309,8 +309,8 @@ def test_options(planted):
 
 def test_run_all_cards(ref):
     con = fake_db(*synth(n=6000, effect=0.1, seed=5))
-    data = wins.load_early(con, "ironclad", ["v1", "v2"], ref=ref)
-    out = wins.run_all_cards(con, "ironclad", ["v1", "v2"], min_offered=100, ref=ref)
+    data = wins.load_early(con, "ironclad", ["v0.1.0", "v0.2.0"], ref=ref)
+    out = wins.run_all_cards(con, "ironclad", ["v0.1.0", "v0.2.0"], min_offered=100, ref=ref)
     assert set(out.card_id) == set(CARDS) and (out.error == "").all()
     assert out.n_offered_runs.is_monotonic_decreasing
     row = out.set_index("card_id").loc[X]
@@ -319,7 +319,7 @@ def test_run_all_cards(ref):
     assert row.naive_beta == pytest.approx(wins.naive(data, X)["beta"])
     assert row.fs_F == pytest.approx(wins.first_stage(data, X)["F"])
     assert 0.95 < row.share_reached_K <= 1
-    few = wins.run_all_cards(con, "ironclad", ["v1", "v2"], min_offered=10**6, data=data,
+    few = wins.run_all_cards(con, "ironclad", ["v0.1.0", "v0.2.0"], min_offered=10**6, data=data,
                              ref=ref)
     assert few.empty and "iv_beta" in few.columns
 
@@ -327,8 +327,8 @@ def test_run_all_cards(ref):
 # ------------------------------------------------------------------------------ SQL tables
 
 def test_early_tables_by_hand(ref):
-    t = RELEASE["v1"] + pd.Timedelta(days=9)            # week 1 of v1
-    R = lambda k, **kw: dict(dict(run_key=k, build_id="v1", ascension=5, tagged=False,
+    t = RELEASE["v0.1.0"] + pd.Timedelta(days=9)            # week 1 of v0.1.0
+    R = lambda k, **kw: dict(dict(run_key=k, build_id="v0.1.0", ascension=5, tagged=False,
                                   start_time=t, win=True, floors_reached=20), **kw)
     runs = pd.DataFrame([
         R("a", tagged=True),                  # two screens on floor 2 (Prayer Wheel)
@@ -337,7 +337,7 @@ def test_early_tables_by_hand(ref):
         R("d", was_abandoned=True),           # abandoned: out
         R("e", retried=True),                 # retried: out
         R("f", character="CHARACTER.SILENT"),  # another character
-        R("g", build_id="v2"),                # another build
+        R("g", build_id="v0.2.0"),                # another build
         R("h"),                               # no reward screen at all
     ])
     O = lambda k, fl, si, card, picked=False, upg=False, src="combat": dict(
@@ -356,15 +356,15 @@ def test_early_tables_by_hand(ref):
         *[O(k, 2, 0, "C0") for k in "defg"],
     ])
     con = fake_db(runs, offers)
-    r = wins.early_runs(con, "ironclad", ["v1"], ref=ref).set_index("run_key")
+    r = wins.early_runs(con, "ironclad", ["v0.1.0"], ref=ref).set_index("run_key")
     assert sorted(r.index) == ["a", "b", "c", "h"]
     assert r.n_screens_reached.to_dict() == {"a": 3, "b": 2, "c": 2, "h": 0}
     assert r.ambiguous_screens.to_dict() == {"a": False, "b": False, "c": True, "h": False}
     assert r.screen_sources["a"] == "combat>combat>elite" and r.screen_sources["h"] == ""
     assert (r.week == 1).all() and r.group["a"] == "tagged" and r.group["b"] == "untagged"
-    assert sorted(wins.early_runs(con, None, ["v1", "v2"], ref=ref).run_key) == list("abcfgh")
+    assert sorted(wins.early_runs(con, None, ["v0.1.0", "v0.2.0"], ref=ref).run_key) == list("abcfgh")
 
-    o = wins.early_offers(con, "ironclad", ["v1"], ref=ref)
+    o = wins.early_offers(con, "ironclad", ["v0.1.0"], ref=ref)
     a = o[o.run_key == "a"].set_index("card_id")
     assert sorted(a.index) == [f"C{i}" for i in range(8)]          # not C8/C9 (screen 4)
     assert a.loc["C0", ["offered_screens", "picked", "first_screen", "upgraded_offer"]
@@ -374,7 +374,7 @@ def test_early_tables_by_hand(ref):
     assert o.offered.all() and set(o.run_key) == {"a", "b", "c"}
     assert list(o.columns) == wins.OFFER_COLS + wins.RUN_COLS[1:]
 
-    data = wins.load_early(con, "ironclad", ["v1"], ref=ref)
+    data = wins.load_early(con, "ironclad", ["v0.1.0"], ref=ref)
     assert wins.run_frame(data, "C0").run_key.tolist() == ["a"]
     short = wins.run_frame(data, "C0", include_short_runs=True).set_index("run_key")
     assert short.offered.to_dict() == {"a": 1, "b": 1, "h": 0}

@@ -33,6 +33,8 @@ import numpy as np
 import pandas as pd
 import pyfixest as pf
 
+from spirometry.blind import assert_open
+
 REF = pathlib.Path("reference")
 CLUSTER = "run_key"
 SINGLETON_WARNING = r".*singleton fixed effect"
@@ -55,7 +57,9 @@ def window(card_patch_id, ref=REF):
     w = w[(w.level == "card_patch") & (w.event_id == card_patch_id)]
     if w.empty:
         raise KeyError(f"{card_patch_id} is not a card_patch window in windows.csv")
-    return w.iloc[0].to_dict()
+    w = w.iloc[0].to_dict()
+    assert_open([w["before_builds"], w["after_builds"]], f"window {card_patch_id}")
+    return w
 
 
 def card_colors(ref=REF):
@@ -123,7 +127,8 @@ def window_changes(before_builds, after_builds, ref=REF):
 
     For the treated card's color these give windows.csv's two columns (checked on the
     real reference tables in tests/test_did.py)."""
-    before, after = before_builds.split(), after_builds.split()
+    before = assert_open(before_builds, "before builds")
+    after = assert_open(after_builds, "after builds")
     builds = before + after
     cv = _csv(pathlib.Path(ref) / "card_versions.csv")
     cv = cv[cv.build_id.isin(builds)]
@@ -191,6 +196,7 @@ def _character(color):
 def _load_offers(con, color, builds, ref=REF, extra_cols=False, pairs=None):
     """Offers of one character's cards on the given builds, without block and week.
     pairs: (color, card_id) pairs to load instead, each card from its color's character."""
+    builds = assert_open(builds, "builds to load")
     extra = "".join(f", o.{c}" for c in EXTRA_COLUMNS) if extra_cols else ""
     if pairs is None:
         cards = sorted(c for c, col in card_colors(ref).items() if col == color)
@@ -233,7 +239,8 @@ def load_block_data(con, color, before_builds, after_builds, ref=REF, extra_cols
     `color` (the possible treated cards), not its unchanged ones. The filtering happens in
     the DuckDB query, so only rows a fit can use reach pandas."""
     _check_scope(control_scope)
-    before, after = before_builds.split(), after_builds.split()
+    before = assert_open(before_builds, "before builds")
+    after = assert_open(after_builds, "after builds")
     pairs = (None if control_scope == "color" else
              _scope_pairs(color, before_builds, after_builds, control_scope, ref))
     df = _load_offers(con, color, before + after, ref, extra_cols, pairs)
@@ -777,7 +784,8 @@ def _block_counts(con, before_builds, after_builds, max_week_after=None, ref=REF
     character's runs, with known ascension; after-block offers past max_week_after (weeks
     from the first after-build's release, as load_block_data) left out. One aggregate
     DuckDB query. Columns card_id, upgraded, before, after."""
-    before, after = before_builds.split(), after_builds.split()
+    before = assert_open(before_builds, "placebo before builds")
+    after = assert_open(after_builds, "placebo after builds")
     cutoff = (pd.Timestamp("2200-01-01") if max_week_after is None else
               release_date(after[0], ref) + pd.Timedelta(seconds=(max_week_after + 1) * WEEK))
     n = con.execute(COUNT_SQL, [after, before + after, after, cutoff.to_pydatetime()]).df()
@@ -1213,8 +1221,8 @@ def load_anticipation(con, card_patch_id, *, widen=True, builds=None, until_stab
     started on or after the beta date: how much of the before block is post-beta)."""
     w = window(card_patch_id, ref)
     color = card_colors(ref).get(w["card_id"], "")
-    builds = list(builds) if builds is not None else old_version_builds(
-        card_patch_id, widen=widen, ref=ref)[0]
+    builds = assert_open(builds, "anticipation builds") if builds is not None else \
+        old_version_builds(card_patch_id, widen=widen, ref=ref)[0]
     return _split(_load_offers(con, color, builds, ref), card_patch_id, builds,
                   until_stable, widen, ref)
 

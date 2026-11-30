@@ -43,6 +43,7 @@ import pandas as pd
 from scipy import stats
 
 from spirometry import did, wins
+from spirometry.blind import assert_open
 
 REF = did.REF
 MAD_SCALE = 1.4826
@@ -453,6 +454,7 @@ def strength_all(con, *, tweaks=None, K=wins.K_DEFAULT, min_offered=wins.MIN_OFF
     ts = ts[ts.solo_estimable == "yes"]
     if tweaks is not None:
         ts = ts[ts.card_patch_id.isin(tweaks)]
+    assert_open([ts.before_builds, ts.after_builds], "tweak windows")
     opts = _options(K, min_offered, include_short_runs, group, pooled_groups, screen_mix,
                     k_match)
     kw = dict(K=K, min_offered=min_offered, include_short_runs=include_short_runs,

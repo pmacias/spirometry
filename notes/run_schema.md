@@ -373,7 +373,8 @@ enchantment's amount reached 123,013 (SMALLINT tops out at 32,767). `card_offers
 |---|---|---|
 | `run_hash` | VARCHAR | `run_hash` (primary key) |
 | `run_key` | VARCHAR | hash of `(seed, start_time, sorted players' characters, ascension)`: the dedup key shared by co-op copies (parser 1.6.0; up to 1.5.0 `(seed, start_time)` only) |
-| `source_page` | INTEGER | export page the record came from (for tracing) |
+| `source_page` | INTEGER | export page the record came from (for tracing); page-based builds (`data/runs/`) |
+| `source_file` | VARCHAR | parser 1.8.0, per-build builds (`data/runs_v2/`) only, in `source_page`'s place: the per-build export file the record came from (`v0.107.1.jsonl.gz`); `source_line` is then the 0-based line in the whole file, not in its 1,000-line part |
 | `build_id` | VARCHAR | `build_id` |
 | `branch` | VARCHAR | joined from `builds.csv`; NULL where builds.csv is blank |
 | `schema_version` | SMALLINT | |

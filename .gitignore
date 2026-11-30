@@ -1,6 +1,8 @@
 # Raw data: never commit (multi-GB, and contains player IDs)
 sts2_snapshot/
 data/
+sts2_builds/
+sts2_sealed/
 *.jsonl.gz
 *.json.gz
 *.duckdb

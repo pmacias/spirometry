@@ -52,6 +52,7 @@ import pandas as pd
 import pyfixest as pf
 
 from spirometry import did
+from spirometry.blind import assert_open
 from spirometry.runs import PRIMARY_RUN_FILTER
 
 REF = did.REF
@@ -74,7 +75,9 @@ def _character(character):
 
 
 def _builds(builds):
-    return builds.split() if isinstance(builds, str) else list(builds)
+    # every wins loader (and so spirometry.strength) gets its builds here: sealed builds
+    # (spirometry.blind) raise
+    return assert_open(builds, "builds to load")
 
 
 # Runs of the win population and their reward screens, numbered 1, 2, ... in floor order,

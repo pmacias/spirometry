@@ -1,7 +1,7 @@
-"""Run tables: parse the raw export pages into Parquet tables plus a DuckDB file of views.
+"""Run tables: parse the raw export into Parquet tables plus a DuckDB file of views.
 
-Reads sts2_snapshot/page_*.jsonl.gz (gzipped JSONL, one raw run per line), one page per
-worker process, and writes one Parquet file per page per table:
+Two inputs. Pages (the default): sts2_snapshot/page_*.jsonl.gz (gzipped JSONL, one raw run
+per line), one page per worker process, one Parquet file per page per table:
 
     <out>/runs/page_NNNNN.parquet         one row per record (co-op copies kept)
     <out>/run_players/page_NNNNN.parquet  one row per record x player
@@ -14,11 +14,25 @@ worker process, and writes one Parquet file per page per table:
                                           (primary_offers joined to reference/card_versions.csv)
                                           when that file exists
 
-Base tables keep every row and carry flags; filtering happens in the views. source_page is
-the page file's number, source_line the record's 0-based line in it. Exact repeats
+Per-build files (parser 1.8.0, --builds-dir): <dir>/<build_id>.jsonl.gz as
+scripts/fetch_builds.py saves them. Each file is split into parts of --part-size lines (default
+1,000, the old page size); the main process streams the file and hands parts to the workers,
+one Parquet file per part per table:
+
+    <out>/<table>/<build_id>.part_NNNNN.parquet
+
+Base tables keep every row and carry flags; filtering happens in the views. With pages,
+source_page is the page file's number and source_line the record's 0-based line in it. With
+per-build files, source_file is the build file's name and source_line the record's 0-based
+line in the whole file (not in the part; the part is source_line // part_size). Exact repeats
 of a record (same run_hash, e.g. pages downloaded twice) are dropped, keeping the first by
-(page, line), and counted in build_info. Column definitions: notes/run_schema.md and the
-decision log in PLAN.md.
+(source_page or source_file, source_line), and counted in build_info. Column definitions:
+notes/run_schema.md and the decision log in PLAN.md.
+
+Sealed builds (spirometry.blind: after v0.107.1, and any build_id that isn't a version) are
+skipped, file by file and record by record, and counted in build_info, unless
+--include-sealed. Reproducing a pre-1.8.0 page build exactly (the 2,071-page snapshot holds
+v0.108.0-v0.111.0 records) needs --include-sealed.
 
 Player IDs (Steam IDs in co-op) and the uploader's player_token are replaced by a keyed hash
 (HMAC-SHA256, first 16 hex characters). The key comes from the SPIROMETRY_SALT environment
@@ -28,21 +42,27 @@ creates that file. Keep the key: a new key gives new hashes. Solo player id 1 st
 Usage (from the repo root):
     python -m spirometry.runs init-salt                  # once: create .spirometry_salt
     python -m spirometry.runs build [--snapshot sts2_snapshot] [--out data/runs]
-                                    [--workers N] [--pages N]
+                                    [--workers N] [--pages N] [--include-sealed]
+    python -m spirometry.runs build --builds-dir sts2_builds/2026-11-30 [--out data/runs_v2]
+                                    [--part-size 1000] [--max-parts N] [--workers N]
 """
 import argparse, concurrent.futures, csv, datetime, gzip, hashlib, hmac, json, os
-import pathlib, re, secrets, shutil, sys, time
+import itertools, pathlib, re, secrets, shutil, sys, time
 
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-PARSER_VERSION = "1.7.0"
+from spirometry import blind
+
+PARSER_VERSION = "1.8.0"
 REF = pathlib.Path("reference")
 SALT_ENV = "SPIROMETRY_SALT"
 SALT_FILE = pathlib.Path(".spirometry_salt")
 TABLES = ["runs", "run_players", "card_offers", "shop_offers"]
 PAGE_RE = re.compile(r"page_(\d+)\.jsonl\.gz$")
+BUILD_FILE_SUFFIX = ".jsonl.gz"
+PART_SIZE = 1000               # lines per part of a per-build file (the old page size)
 
 LASTING_CANDY = "RELIC.LASTING_CANDY"
 # Reward screens that get set_idx; event_combat = a ? event that turned into a fight
@@ -113,6 +133,19 @@ SCHEMAS = {
         ("picked", B), ("usable", B), ("in_card_list", B), ("is_mod_card", B),
     ]),
 }
+
+
+
+
+def schemas(src_col="source_page"):
+    """SCHEMAS for one input: pages locate a record by source_page (INTEGER), per-build
+    files by source_file (VARCHAR, the build file's name), in the same column position."""
+    if src_col == "source_page":
+        return SCHEMAS
+    if src_col != "source_file":
+        raise ValueError(src_col)
+    return {t: pa.schema([pa.field("source_file", S) if f.name == "source_page" else f
+                          for f in sch]) for t, sch in SCHEMAS.items()}
 
 
 # ------------------------------------------------------------------------------ keys
@@ -290,15 +323,16 @@ def none_if_none(v):
 
 
 class Table:
-    def __init__(self, name):
-        self.name, self.cols = name, {f.name: [] for f in SCHEMAS[name]}
+    def __init__(self, name, schema=None):
+        self.name, self.schema = name, schema or SCHEMAS[name]
+        self.cols = {f.name: [] for f in self.schema}
 
     def add(self, **row):
         for k, v in self.cols.items():
             v.append(row.get(k))
 
     def to_arrow(self):
-        return pa.Table.from_pydict(self.cols, schema=SCHEMAS[self.name])
+        return pa.Table.from_pydict(self.cols, schema=self.schema)
 
 
 def parse_run(run, line, page, line_no, ctx, out):
@@ -309,7 +343,9 @@ def parse_run(run, line, page, line_no, ctx, out):
     rh = run["run_hash"]
     rk = run_key(run.get("seed"), run.get("start_time"),
                  [p.get("character") for p in players], run.get("ascension"))
-    base = dict(run_hash=rh, run_key=rk, source_page=page, source_line=line_no)
+    # page: the page number (source_page) or the build file's name (source_file)
+    base = {"run_hash": rh, "run_key": rk, ctx.get("src_col", "source_page"): page,
+            "source_line": line_no}
     pidx = {p.get("id"): i for i, p in enumerate(players)}
     phash = {p.get("id"): player_hash(key, p.get("id")) for p in players}
     pchar = {p.get("id"): p.get("character") for p in players}
@@ -467,14 +503,16 @@ def deck_start_check(con):
 _CTX = {}
 
 
-def _init_worker(key, builds, cards, enchantments, entities, out_dir):
+def _init_worker(key, builds, cards, enchantments, entities, out_dir, include_sealed=False,
+                 src_col="source_page"):
     _CTX.update(key=key, builds=builds, cards=cards, enchantments=enchantments,
-                entities=entities, out_dir=pathlib.Path(out_dir))
+                entities=entities, out_dir=pathlib.Path(out_dir),
+                include_sealed=include_sealed, src_col=src_col)
 
 
 def locate_bad_value(tab):
     """After to_arrow() failed: the first (column, run_hash, value) that won't convert."""
-    schema = SCHEMAS[tab.name]
+    schema = tab.schema
     for name, vals in tab.cols.items():
         try:
             pa.array(vals, type=schema.field(name).type)
@@ -493,6 +531,59 @@ def page_files(out_dir, page):
     return [out_dir / t / f"page_{page:05d}.parquet" for t in TABLES]
 
 
+def build_id_of_file(path):
+    """'v0.107.1' from '.../v0.107.1.jsonl.gz'."""
+    name = pathlib.Path(path).name
+    return name[:-len(BUILD_FILE_SUFFIX)] if name.endswith(BUILD_FILE_SUFFIX) else None
+
+
+def part_name(source_file, part):
+    return f"{build_id_of_file(source_file)}.part_{part:05d}.parquet"
+
+
+def part_files(out_dir, source_file, part):
+    return [out_dir / t / part_name(source_file, part) for t in TABLES]
+
+
+def _parse_records(numbered_lines, src, ctx, out, stats, file_build=None):
+    """Parse (line_no, line) pairs into the tables in `out`. Sealed records (spirometry.blind)
+    are skipped and counted unless ctx["include_sealed"]; a record whose build_id isn't its
+    file's (per-build input) is kept under its own build_id and counted."""
+    include_sealed = ctx.get("include_sealed", False)
+    for line_no, line in numbered_lines:
+        if not line.strip():
+            continue
+        try:
+            run = json.loads(line)
+        except json.JSONDecodeError:
+            stats["bad_lines"] += 1
+            continue
+        stats["run_hash"] = run.get("run_hash") if isinstance(run, dict) else None
+        b = run.get("build_id") if isinstance(run, dict) else None
+        if not include_sealed and blind.is_sealed(b):
+            stats["unparseable_build" if blind.version_key(b) is None else "sealed"] += 1
+            continue
+        if file_build is not None and b != file_build:
+            stats["build_mismatch"] += 1
+        parse_run(run, line, src, line_no, ctx, out)
+        stats["records"] += 1
+    stats["run_hash"] = None
+
+
+def _to_arrow_all(out, stats):
+    arrow = {}
+    for t in TABLES:
+        try:
+            arrow[t] = out[t].to_arrow()
+        except Exception:
+            col, rh, val = locate_bad_value(out[t])
+            stats["run_hash"] = rh
+            if col:
+                stats["column"] = f"{t}.{col} = {val!r}"
+            raise
+    return arrow
+
+
 def parse_page(path, ctx=None):
     """Parse one page and write its four Parquet files. Returns counts and timing. Any
     failure (unreadable gzip, a record the parser can't handle, a value that doesn't fit its
@@ -503,31 +594,12 @@ def parse_page(path, ctx=None):
     page = int(PAGE_RE.search(path.name).group(1))
     t0 = time.perf_counter()
     out = {t: Table(t) for t in TABLES}
-    stats = dict(page=page, file=path.name, records=0, bad_lines=0, error=None, run_hash=None)
+    stats = dict(page=page, file=path.name, records=0, bad_lines=0, error=None, run_hash=None,
+                 sealed=0, unparseable_build=0, build_mismatch=0)
     try:
         with gzip.open(path, "rt", encoding="utf-8") as f:
-            for line_no, line in enumerate(f):
-                if not line.strip():
-                    continue
-                try:
-                    run = json.loads(line)
-                except json.JSONDecodeError:
-                    stats["bad_lines"] += 1
-                    continue
-                stats["run_hash"] = run.get("run_hash") if isinstance(run, dict) else None
-                parse_run(run, line, page, line_no, ctx, out)
-                stats["records"] += 1
-        stats["run_hash"] = None
-        arrow = {}
-        for t in TABLES:
-            try:
-                arrow[t] = out[t].to_arrow()
-            except Exception:
-                col, rh, val = locate_bad_value(out[t])
-                stats["run_hash"] = rh
-                if col:
-                    stats["column"] = f"{t}.{col} = {val!r}"
-                raise
+            _parse_records(enumerate(f), page, ctx, out, stats)
+        arrow = _to_arrow_all(out, stats)
         for t, f in zip(TABLES, page_files(ctx["out_dir"], page)):
             f.parent.mkdir(parents=True, exist_ok=True)
             pq.write_table(arrow[t], f, compression="zstd")
@@ -541,33 +613,65 @@ def parse_page(path, ctx=None):
     return stats
 
 
-def drop_repeats(out_dir):
-    """Drop exact repeats of a record (same run_hash), keeping the first by (page, line).
-    Rewrites only the affected pages' files. Returns (n dropped, n whose content differed)."""
+def parse_part(source_file, part, first_line, lines, ctx=None):
+    """Parse one part of a per-build file (lines first_line, first_line + 1, ...) and write
+    its four Parquet files; as parse_page, any failure skips the whole part."""
+    ctx = ctx or _CTX
+    t0 = time.perf_counter()
+    schema = schemas("source_file")
+    out = {t: Table(t, schema[t]) for t in TABLES}
+    stats = dict(page=part, file=source_file, records=0, bad_lines=0, error=None,
+                 run_hash=None, sealed=0, unparseable_build=0, build_mismatch=0)
+    files = part_files(ctx["out_dir"], source_file, part)
+    try:
+        _parse_records(enumerate(lines, first_line), source_file, ctx, out, stats,
+                       file_build=build_id_of_file(source_file))
+        arrow = _to_arrow_all(out, stats)
+        for t, f in zip(TABLES, files):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            pq.write_table(arrow[t], f, compression="zstd")
+            stats[f"rows_{t}"] = arrow[t].num_rows
+    except Exception as e:                    # report, skip the part, keep going
+        stats["error"] = f"{type(e).__name__}: {e}"
+        for f in files:
+            f.unlink(missing_ok=True)
+        return stats
+    stats["seconds"] = time.perf_counter() - t0
+    return stats
+
+
+def drop_repeats(out_dir, src_col="source_page", part_size=PART_SIZE):
+    """Drop exact repeats of a record (same run_hash), keeping the first by (source_page or
+    source_file, source_line). Rewrites only the affected files (a page's, or a part's:
+    source_line // part_size). Returns (n dropped, n whose content differed)."""
     runs_glob = str(out_dir / "runs" / "*.parquet")
     con = duckdb.connect()
     rep = con.execute(f"""
-        SELECT source_page, source_line, differs FROM (
-            SELECT source_page, source_line,
+        SELECT {src_col}, source_line, differs FROM (
+            SELECT {src_col}, source_line,
                    record_digest <> first_value(record_digest) OVER w AS differs,
                    row_number() OVER w AS rn
             FROM read_parquet('{runs_glob}')
-            WINDOW w AS (PARTITION BY run_hash ORDER BY source_page, source_line))
+            WINDOW w AS (PARTITION BY run_hash ORDER BY {src_col}, source_line))
         WHERE rn > 1""").fetchall()
     con.close()
-    by_page = {}
-    for page, line_no, _ in rep:
-        by_page.setdefault(page, set()).add(line_no)
-    for page, lines in by_page.items():
+    if src_col == "source_page":
+        name = lambda src, line_no: f"page_{src:05d}.parquet"
+    else:
+        name = lambda src, line_no: part_name(src, line_no // part_size)
+    by_file = {}
+    for src, line_no, _ in rep:
+        by_file.setdefault(name(src, line_no), set()).add(line_no)
+    for fname, lines in by_file.items():
         for t in TABLES:
-            f = out_dir / t / f"page_{page:05d}.parquet"
+            f = out_dir / t / fname
             tab = pq.read_table(f)
             keep = [x not in lines for x in tab.column("source_line").to_pylist()]
             pq.write_table(tab.filter(pa.array(keep)), f, compression="zstd")
     return len(rep), sum(bool(d) for _, _, d in rep)
 
 
-def table_stats(out_dir):
+def table_stats(out_dir, views=None):
     """Counts on the final (repeat-free) tables for build_info. Combat lists (combat, elite,
     boss, event_combat) are counted on their list_pos = 0 row; multi-pick screens only among
     lists split into several screens. Run flags are counted on records.
@@ -585,7 +689,7 @@ def table_stats(out_dir):
     con = duckdb.connect()
     for t in TABLES:
         con.execute(f"CREATE VIEW {t} AS SELECT * FROM {g(t)}")
-    con.execute(VIEWS)
+    con.execute(views or VIEWS)
     solo_multi = con.execute("""
         SELECT count(*) FROM (SELECT run_key FROM runs WHERE n_players = 1
                               GROUP BY run_key HAVING count(*) > 1)""").fetchone()[0]
@@ -668,7 +772,8 @@ RETRIED_SQL = """(
            <> max(coalesce(was_abandoned::INT, -1)) OVER k)"""
 
 # primary_offers takes runs from runs_dedup, so a solo run uploaded twice (same run_key,
-# different run_hash) counts once: the record runs_dedup keeps, first by (page, line).
+# different run_hash) counts once: the record runs_dedup keeps, first by (page, line), or
+# with per-build input by (source_file, source_line) (views_for).
 VIEWS = f"""
 CREATE VIEW runs_dedup AS
     SELECT * EXCLUDE (rn) FROM (
@@ -688,6 +793,15 @@ CREATE VIEW primary_offers AS
 """
 
 
+def views_for(src_col="source_page"):
+    """VIEWS for one input: copies of a run_key are ordered by (src_col, source_line)."""
+    if src_col == "source_page":
+        return VIEWS
+    order = "ORDER BY source_page, source_line"
+    assert VIEWS.count(order) == 1
+    return VIEWS.replace(order, f"ORDER BY {src_col}, source_line")
+
+
 # primary_offers with the card version live on the run's build (spirometry.treatment). The
 # CSV is read at query time (absolute path): rebuild the views if the repo moves.
 VERSION_VIEW = """
@@ -700,13 +814,13 @@ CREATE VIEW offers_with_version AS
 """
 
 
-def write_duckdb(out_dir, info, ref=REF):
+def write_duckdb(out_dir, info, ref=REF, views=None):
     db = out_dir / "runs.duckdb"
     con = duckdb.connect(str(db))
     for t in TABLES:
         glob = (out_dir / t).resolve() / "*.parquet"
         con.execute(f"CREATE VIEW {t} AS SELECT * FROM read_parquet('{glob}')")
-    con.execute(VIEWS)
+    con.execute(views or VIEWS)
     versions = pathlib.Path(ref) / "card_versions.csv"
     if versions.exists():
         con.execute(VERSION_VIEW.format(path=versions.resolve()))
@@ -725,9 +839,16 @@ def clear_output(out_dir):
 
 
 def build(snapshot="sts2_snapshot", out="data/runs", workers=None, pages=None, key=None,
-          key_source=None, ref=REF, quiet=False):
+          key_source=None, ref=REF, quiet=False, builds_dir=None, part_size=PART_SIZE,
+          max_parts=None, include_sealed=False):
+    """Build the run tables from pages (`snapshot`) or, with `builds_dir`, from per-build
+    files. Sealed builds are skipped unless include_sealed. Returns (build_info, per-file
+    results)."""
     say = (lambda *a: None) if quiet else print
     t_start = time.perf_counter()
+    if builds_dir is not None:
+        return build_from_files(builds_dir, out, workers, key, key_source, ref, say,
+                                part_size, max_parts, include_sealed, t_start)
     snapshot, out_dir = pathlib.Path(snapshot), pathlib.Path(out)
     files = sorted((p for p in snapshot.glob("page_*.jsonl.gz") if PAGE_RE.search(p.name)),
                    key=lambda p: int(PAGE_RE.search(p.name).group(1)))
@@ -749,12 +870,13 @@ def build(snapshot="sts2_snapshot", out="data/runs", workers=None, pages=None, k
     results = []
     if workers == 1:
         ctx = dict(key=key, builds=builds, cards=cards, enchantments=enchantments,
-                   entities=entities, out_dir=out_dir)
+                   entities=entities, out_dir=out_dir, include_sealed=include_sealed)
         results = [parse_page(f, ctx) for f in files]
     else:
         with concurrent.futures.ProcessPoolExecutor(
                 workers, initializer=_init_worker,
-                initargs=(key, builds, cards, enchantments, entities, str(out_dir))) as ex:
+                initargs=(key, builds, cards, enchantments, entities, str(out_dir),
+                          include_sealed)) as ex:
             futs = {ex.submit(parse_page, f): f for f in files}
             for i, fut in enumerate(concurrent.futures.as_completed(futs), 1):
                 try:
@@ -779,6 +901,8 @@ def build(snapshot="sts2_snapshot", out="data/runs", workers=None, pages=None, k
     if len(failed) == len(results):
         sys.exit("every page failed; nothing written")
     dropped, differ = drop_repeats(out_dir)
+    if not include_sealed:
+        check_no_sealed(out_dir)
 
     tot = lambda k: sum(r.get(k, 0) for r in results if not r["error"])   # written pages
     ts = table_stats(out_dir)
@@ -801,6 +925,12 @@ def build(snapshot="sts2_snapshot", out="data/runs", workers=None, pages=None, k
         "workers": workers, "python": sys.version.split()[0],
         "duckdb": duckdb.__version__, "pyarrow": pa.__version__,
         "parse_seconds_total_cpu": round(tot("seconds"), 1),
+        # parser 1.8.0: the seal (spirometry.blind); with include_sealed, every key above is
+        # as parser 1.7.0 wrote it
+        "input_format": "pages", "include_sealed": include_sealed,
+        "sealed_after": blind.SEALED_AFTER,
+        "records_sealed_skipped": tot("sealed"),
+        "records_unparseable_build_skipped": tot("unparseable_build"),
     }
     write_duckdb(out_dir, info, ref)
     info["wall_seconds"] = round(time.perf_counter() - t_start, 1)
@@ -810,7 +940,172 @@ def build(snapshot="sts2_snapshot", out="data/runs", workers=None, pages=None, k
         say(f"combat reward lists with set_idx NULL: {lists_null:,} of {lists:,} "
             f"({lists_null / lists:.2%}); offers {offers_null:,} of {offers:,} "
             f"({offers_null / offers:.2%})")
+    if info["records_sealed_skipped"] or info["records_unparseable_build_skipped"]:
+        say(f"sealed records skipped: {info['records_sealed_skipped']:,}; records without a "
+            f"version build_id skipped: {info['records_unparseable_build_skipped']:,}")
     say(f"pages failed (skipped): {len(failed)}; wall time {info['wall_seconds']} s -> {out_dir / 'runs.duckdb'}")
+    return info, results
+
+
+def check_no_sealed(out_dir):
+    """After a build without include_sealed: no sealed build_id may be in the runs table."""
+    con = duckdb.connect()
+    got = [b for (b,) in con.execute(f"""SELECT DISTINCT build_id FROM
+               read_parquet('{out_dir / "runs" / "*.parquet"}')""").fetchall()]
+    con.close()
+    blind.assert_open(got, "the built run tables")
+
+
+def _file_order(p):
+    k = blind.version_key(build_id_of_file(p))
+    return (k is None, k or (), pathlib.Path(p).name)
+
+
+def _read_parts(files, part_size, max_parts):
+    """Stream each file, yielding ("part", (source_file, part, first_line, lines)) for every
+    part_size lines, or ("error", stats) when a file can't be read further (the parts
+    already yielded are kept)."""
+    for p in files:
+        k = 0
+        try:
+            with gzip.open(p, "rt", encoding="utf-8") as f:
+                while max_parts is None or k < max_parts:
+                    lines = list(itertools.islice(f, part_size))
+                    if not lines:
+                        break
+                    yield "part", (p.name, k, k * part_size, lines)
+                    k += 1
+        except Exception as e:                # truncated or corrupt gzip: report this part
+            yield "error", dict(page=k, file=p.name, records=0, bad_lines=0, run_hash=None,
+                                error=f"read error: {type(e).__name__}: {e}")
+
+
+def build_from_files(builds_dir, out, workers, key, key_source, ref, say, part_size=PART_SIZE,
+                     max_parts=None, include_sealed=False, t_start=None):
+    """Per-build input (parser 1.8.0): <builds_dir>/<build_id>.jsonl.gz, each split into
+    parts of part_size lines, one Parquet file per part per table, source_file /
+    source_line. Sealed build files are skipped unopened (and sealed records inside open
+    files skipped) unless include_sealed."""
+    t_start = t_start or time.perf_counter()
+    builds_dir, out_dir, ref = pathlib.Path(builds_dir), pathlib.Path(out), pathlib.Path(ref)
+    files = sorted(builds_dir.glob("*" + BUILD_FILE_SUFFIX), key=_file_order)
+    if not files:
+        sys.exit(f"no *{BUILD_FILE_SUFFIX} files in {builds_dir}")
+    sealed_files = [] if include_sealed else [
+        p for p in files if blind.is_sealed(build_id_of_file(p))]
+    files = [p for p in files if p not in sealed_files]
+    for p in sealed_files:
+        say(f"  sealed, skipped unopened: {p.name}")
+    if not include_sealed:
+        blind.assert_open([build_id_of_file(p) for p in files], "build files to parse")
+    if not files:
+        sys.exit(f"no open build files in {builds_dir}")
+    if part_size < 1:
+        raise ValueError("part_size must be positive")
+    if key is None:
+        key, key_source = load_key()
+    workers = workers or os.cpu_count() or 1
+    builds = load_builds(ref / "builds.csv")
+    cards = load_cards(ref / "raw" / "cards.json")
+    enchantments = load_enchantments(ref / "raw" / "enchantments.json")
+    entities = load_game_entities(ref / "raw")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    clear_output(out_dir)
+    say(f"parsing {len(files)} build files from {builds_dir} in parts of {part_size:,} lines "
+        f"with {workers} worker(s) -> {out_dir}")
+
+    results = []
+    order = {p.name: i for i, p in enumerate(files)}
+    if workers == 1:
+        ctx = dict(key=key, builds=builds, cards=cards, enchantments=enchantments,
+                   entities=entities, out_dir=out_dir, include_sealed=include_sealed,
+                   src_col="source_file")
+        for kind, item in _read_parts(files, part_size, max_parts):
+            results.append(item if kind == "error" else parse_part(*item, ctx))
+    else:
+        with concurrent.futures.ProcessPoolExecutor(
+                workers, initializer=_init_worker,
+                initargs=(key, builds, cards, enchantments, entities, str(out_dir),
+                          include_sealed, "source_file")) as ex:
+            pending = {}
+
+            def collect(fut):
+                source_file, part = pending.pop(fut)
+                try:
+                    results.append(fut.result())
+                except Exception as e:        # the worker itself died (e.g. out of memory)
+                    for pf in part_files(out_dir, source_file, part):
+                        pf.unlink(missing_ok=True)
+                    results.append(dict(page=part, file=source_file, records=0, bad_lines=0,
+                                        run_hash=None, error=f"{type(e).__name__}: {e}"))
+                if len(results) % 100 == 0:
+                    say(f"  {len(results)} parts")
+
+            for kind, item in _read_parts(files, part_size, max_parts):
+                if kind == "error":
+                    results.append(item)
+                    continue
+                while len(pending) >= 2 * workers:      # bound the lines held in memory
+                    done, _ = concurrent.futures.wait(
+                        pending, return_when=concurrent.futures.FIRST_COMPLETED)
+                    for fut in done:
+                        collect(fut)
+                pending[ex.submit(parse_part, *item)] = item[:2]
+            while pending:
+                done, _ = concurrent.futures.wait(pending)
+                for fut in done:
+                    collect(fut)
+    results.sort(key=lambda r: (order[r["file"]], r["page"]))
+
+    failed = [r for r in results if r["error"]]
+    detail = lambda r: "; ".join(x for x in (
+        f"{r['file']} part {r['page']}", r["error"],
+        r.get("run_hash") and f"run_hash {r['run_hash']}", r.get("column")) if x)
+    for r in failed:
+        say(f"  SKIPPED {detail(r)}")
+    if len(failed) == len(results):
+        sys.exit("every part failed; nothing written")
+    dropped, differ = drop_repeats(out_dir, "source_file", part_size)
+    if not include_sealed:
+        check_no_sealed(out_dir)
+    tot = lambda k: sum(r.get(k, 0) for r in results if not r["error"])   # written parts
+    views = views_for("source_file")
+    ts = table_stats(out_dir, views)
+    ok = [r for r in results if not r["error"]]
+    info = {
+        "parser_version": PARSER_VERSION,
+        "built_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "input_format": "build_files",
+        "builds_dir": str(builds_dir.resolve()),
+        "part_size": part_size, "max_parts": "" if max_parts is None else max_parts,
+        "build_files": ",".join(p.name for p in files),
+        "build_files_sealed_skipped": ",".join(p.name for p in sealed_files),
+        "include_sealed": include_sealed, "sealed_after": blind.SEALED_AFTER,
+        "parts_parsed": len(ok),
+        "parts_failed": ",".join(f"{r['file']}#{r['page']}" for r in failed),
+        "parts_failed_detail": " | ".join(detail(r) for r in failed),
+        "records_read": tot("records"),
+        "unparseable_lines": tot("bad_lines"),
+        "records_sealed_skipped": tot("sealed"),
+        "records_unparseable_build_skipped": tot("unparseable_build"),
+        "records_build_mismatch": tot("build_mismatch"),
+        "duplicate_records_dropped": dropped,
+        "duplicates_with_different_content": differ,
+        **ts,
+        "key_source": key_source, "key_fingerprint": key_fingerprint(key),
+        "workers": workers, "python": sys.version.split()[0],
+        "duckdb": duckdb.__version__, "pyarrow": pa.__version__,
+        "parse_seconds_total_cpu": round(tot("seconds"), 1),
+        "parse_seconds_per_part_cpu": round(tot("seconds") / len(ok), 3) if ok else "",
+    }
+    write_duckdb(out_dir, info, ref, views)
+    info["wall_seconds"] = round(time.perf_counter() - t_start, 1)
+    say(f"records read {info['records_read']:,} from {len(ok)} parts; exact repeats dropped "
+        f"{dropped:,} ({differ} with different content); unparseable lines "
+        f"{info['unparseable_lines']}; sealed records skipped {info['records_sealed_skipped']:,}; "
+        f"build_id differing from its file {info['records_build_mismatch']:,}")
+    say(f"CPU per part {info['parse_seconds_per_part_cpu']} s; parts failed (skipped): "
+        f"{len(failed)}; wall time {info['wall_seconds']} s -> {out_dir / 'runs.duckdb'}")
     return info, results
 
 
@@ -818,18 +1113,32 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m spirometry.runs",
                                  description="Build the run tables from the raw export pages.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("build", help="parse pages into Parquet + DuckDB (overwrites --out)")
-    b.add_argument("--snapshot", default="sts2_snapshot")
-    b.add_argument("--out", default="data/runs")
+    b = sub.add_parser("build", help="parse pages or per-build files into Parquet + DuckDB "
+                                      "(overwrites --out)")
+    b.add_argument("--snapshot", default="sts2_snapshot", help="page input (default)")
+    b.add_argument("--builds-dir", default=None,
+                   help="per-build input: a folder of <build_id>.jsonl.gz (fetch_builds.py)")
+    b.add_argument("--out", default=None,
+                   help="default data/runs (pages) or data/runs_v2 (--builds-dir)")
     b.add_argument("--workers", type=int, default=None, help="default: number of CPUs")
     b.add_argument("--pages", type=int, default=None, help="only the first N pages (quick test)")
+    b.add_argument("--part-size", type=int, default=PART_SIZE,
+                   help=f"per-build input: lines per part (default {PART_SIZE})")
+    b.add_argument("--max-parts", type=int, default=None,
+                   help="per-build input: only the first N parts of each file (quick test)")
+    b.add_argument("--include-sealed", action="store_true",
+                   help=f"also parse builds after {blind.SEALED_AFTER} (spirometry.blind); "
+                        "needed only to reproduce a pre-1.8.0 page build exactly")
     sub.add_parser("init-salt", help=f"create {SALT_FILE} with a random key if missing")
     a = ap.parse_args(argv)
     if a.cmd == "init-salt":
         init_salt()
         return
-    info, results = build(a.snapshot, a.out, a.workers, a.pages)
-    if info["pages_failed"]:
+    out = a.out or ("data/runs_v2" if a.builds_dir else "data/runs")
+    info, results = build(a.snapshot, out, a.workers, a.pages, builds_dir=a.builds_dir,
+                          part_size=a.part_size, max_parts=a.max_parts,
+                          include_sealed=a.include_sealed)
+    if info.get("pages_failed") or info.get("parts_failed"):
         sys.exit(1)
 
 

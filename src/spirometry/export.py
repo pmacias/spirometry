@@ -82,6 +82,7 @@ import numpy as np
 import pandas as pd
 
 from spirometry import meta
+from spirometry.blind import assert_open
 
 REF = pathlib.Path("reference")
 PATCH_NAMES = ["first", "second", "third", "fourth", "fifth"]
@@ -146,6 +147,7 @@ def tweaks(ref=REF):
     """tweak_sizes.csv with patch and window labels."""
     ref = pathlib.Path(ref)
     tw = _csv(ref / "tweak_sizes.csv")
+    assert_open([tw.before_builds, tw.after_builds, tw.stable_build], "tweak windows")
     builds = _csv(ref / "builds.csv").set_index("build_id")
     dates = {b: builds.release_date.get(b, "") for b in tw.stable_build.unique()}
     missing = sorted(b for b, d in dates.items() if not d)

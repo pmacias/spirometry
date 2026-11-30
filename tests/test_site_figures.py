@@ -110,7 +110,7 @@ def test_card_entry_shape(ref, saved):
     es = did.fit_event_study(df, CPID, ref=ref).assign(card_patch_id=CPID)
     cells = sf.weekly_cells(df, CPID, es, ref=ref)
     saved = dict(saved, h3=pd.concat([saved["h3"], pd.DataFrame(
-        [tweak(CPID, "v1", log_ratio=0.29, beta=0.1, se=0.01)]).set_index("card_patch_id")]))
+        [tweak(CPID, "v0.1.0", log_ratio=0.29, beta=0.1, se=0.01)]).set_index("card_patch_id")]))
     tw = pd.read_csv(ref / "tweak_sizes.csv", dtype=str, keep_default_na=False) \
         .set_index("card_patch_id")
     b = pd.read_csv(ref / "builds.csv", dtype=str, keep_default_na=False).set_index("build_id")

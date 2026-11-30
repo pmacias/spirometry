@@ -14,7 +14,7 @@ import pytest
 
 from spirometry import did
 
-CPID = "C0@v2/patch"
+CPID = "C0@v0.2.0/patch"
 CARDS = [f"C{i}" for i in range(8)]
 EXCLUDED, FLAGGED = "C7", "C6"          # control_exclusions, control_behavior_flags
 RELEASE = pd.Timestamp("2026-04-16")
@@ -29,16 +29,16 @@ def ref(tmp_path_factory):
     and raw/cards.json for one synthetic character ('ironclad') and card-patch."""
     ref = tmp_path_factory.mktemp("ref")
     pd.DataFrame([dict(level="card_patch", event_id=CPID, card_id="C0", change_kind="tweak",
-                       branch="stable", before_builds="v1", after_builds="v2", clean="yes",
+                       branch="stable", before_builds="v0.1.0", after_builds="v0.2.0", clean="yes",
                        control_exclusions=EXCLUDED, control_behavior_flags=FLAGGED)],
                  columns=WINDOW_COLS).fillna("").to_csv(ref / "windows.csv", index=False)
-    pd.DataFrame(dict(build_id=["v1", "v2"], branch="stable",
+    pd.DataFrame(dict(build_id=["v0.1.0", "v0.2.0"], branch="stable",
                       release_date=["2026-03-01", "2026-04-16"])).to_csv(
         ref / "builds.csv", index=False)
     pd.DataFrame(dict(card_id=["C0"], color=["ironclad"])).to_csv(ref / "card_changes.csv",
                                                                    index=False)
     pd.DataFrame(dict(card_patch_id=[CPID], card_id="C0", color="ironclad",
-                      stable_build="v2", before_builds="v1", after_builds="v2",
+                      stable_build="v0.2.0", before_builds="v0.1.0", after_builds="v0.2.0",
                       main_field="damage", old="6", new="8", log_ratio="0.2877",
                       upgrade_only="no", mixed_direction="no", solo_estimable="yes",
                       direction="1")).to_csv(ref / "tweak_sizes.csv", index=False)
@@ -117,7 +117,7 @@ def synth(n_runs=1500, screens=20, effect=0.0, run_sd=0.1, run_card_sd=0.1,
         "screen_id": run_key + "|" + pd.Series(s_idx).astype(str) + "|0",
         "start_time": RELEASE + pd.to_timedelta(rr.week * 7 + 1, unit="D"),
         "week": rr.week.astype("int16"),
-        "build_id": np.where(rr.after, "v2", "v1"),
+        "build_id": np.where(rr.after, "v0.2.0", "v0.1.0"),
         "uploader_hash": np.where(rr.tagged, "u" + (pd.Series(r_idx) % 50).astype(str),
                                   None)})
     df["set_picked_any"] = df.groupby("screen_id").picked.transform("any").astype("boolean")
@@ -302,7 +302,7 @@ def test_offer_rate_check_flags_planted_share_change(ref):
 
 
 RARITY_CARDS = [f"R{i}" for i in range(20)]
-RARITY_CPID = "R0@v2/patch"
+RARITY_CPID = "R0@v0.2.0/patch"
 
 
 @pytest.fixture(scope="module")
@@ -313,8 +313,8 @@ def rarity_ref(tmp_path_factory, ref):
     for f in ("builds.csv", "card_changes.csv"):
         (rref / f).write_bytes((ref / f).read_bytes())
     pd.DataFrame([dict(level="card_patch", event_id=RARITY_CPID, card_id="R0",
-                       change_kind="tweak", branch="stable", before_builds="v1",
-                       after_builds="v2", clean="yes")],
+                       change_kind="tweak", branch="stable", before_builds="v0.1.0",
+                       after_builds="v0.2.0", clean="yes")],
                  columns=WINDOW_COLS).fillna("").to_csv(rref / "windows.csv", index=False)
     rarity = ["Uncommon"] * 6 + ["Common"] * 12 + ["Rare"] * 2
     (rref / "raw").mkdir()
@@ -462,7 +462,7 @@ S_CHANGED, D_FLAGGED = "S7", "D6"           # changed in silent; bug fix in defe
 @pytest.fixture(scope="module")
 def scope_ref(tmp_path_factory, ref):
     """ref's window (C0 treated, C7 in control_exclusions, C6 in control_behavior_flags)
-    with three characters and two colorless cards, plus card_versions.csv: on v2, C0, C7
+    with three characters and two colorless cards, plus card_versions.csv: on v0.2.0, C0, C7
     and S7 carry a card event, C6 and D6 a bug-fix behavior event."""
     sref = tmp_path_factory.mktemp("sref")
     for f in ("windows.csv", "builds.csv", "card_changes.csv", "tweak_sizes.csv"):
@@ -475,12 +475,12 @@ def scope_ref(tmp_path_factory, ref):
         + [{"id": c, "color": "colorless"} for c in K_CARDS]))
     rows = []
     for c in CARDS + S_CARDS + D_CARDS + K_CARDS:
-        for b in ("v1", "v2"):
-            ev = c in ("C0", EXCLUDED, S_CHANGED) and b == "v2"
-            beh = c in (FLAGGED, D_FLAGGED) and b == "v2"
+        for b in ("v0.1.0", "v0.2.0"):
+            ev = c in ("C0", EXCLUDED, S_CHANGED) and b == "v0.2.0"
+            beh = c in (FLAGGED, D_FLAGGED) and b == "v0.2.0"
             rows.append(dict(card_id=c, build_id=b, branch="stable", release_date="",
-                             version="1" if ev else "0", event_ids=f"{c}@v2" if ev else "",
-                             behavior_event_ids=f"{c}@v2/fix1" if beh else "", note=""))
+                             version="1" if ev else "0", event_ids=f"{c}@v0.2.0" if ev else "",
+                             behavior_event_ids=f"{c}@v0.2.0/fix1" if beh else "", note=""))
     pd.DataFrame(rows).to_csv(sref / "card_versions.csv", index=False)
     return sref
 
@@ -602,7 +602,7 @@ def test_wide_scopes_drop_cards_changed_in_any_color(scope_ref):
         set(full + others) - {FLAGGED, D_FLAGGED})
     assert did.control_cards(CPID, True, ref=scope_ref, control_scope="other") == sorted(
         set(others) - {D_FLAGGED})
-    changed, flagged = did.window_changes("v1", "v2", ref=scope_ref)
+    changed, flagged = did.window_changes("v0.1.0", "v0.2.0", ref=scope_ref)
     assert changed == {"C0", EXCLUDED, S_CHANGED} and flagged == {FLAGGED, D_FLAGGED}
     # S7 is offered in the data but never loaded under the wide scopes; C7 is loaded under
     # "color" (as before) and "all" (every treated-color card), not used as a control
@@ -712,7 +712,7 @@ def test_window_changes_match_windows_csv():
 # ------------------------------------------------------------------------------ placebo
 
 P_CARDS = [f"P{i}" for i in range(16)]
-P_CPID = "P0@v2/patch"
+P_CPID = "P0@v0.2.0/patch"
 P_EXCLUDED, P_FLAGGED, P_RARE = "P15", "P14", "P13"
 
 
@@ -724,7 +724,7 @@ def placebo_ref(tmp_path_factory, ref):
     for f in ("builds.csv", "card_changes.csv"):
         (pref / f).write_bytes((ref / f).read_bytes())
     pd.DataFrame([dict(level="card_patch", event_id=P_CPID, card_id="P0", change_kind="tweak",
-                       branch="stable", before_builds="v1", after_builds="v2", clean="yes",
+                       branch="stable", before_builds="v0.1.0", after_builds="v0.2.0", clean="yes",
                        control_exclusions=P_EXCLUDED, control_behavior_flags=P_FLAGGED)],
                  columns=WINDOW_COLS).fillna("").to_csv(pref / "windows.csv", index=False)
     pd.read_csv(ref / "tweak_sizes.csv", dtype=str).assign(
@@ -878,10 +878,10 @@ def test_placebo_run_saves_each_horizon_for_the_calibrated_counts(placebo_ref, t
 
 
 D_TWEAKS = [  # (card_patch_id, card_id, color, before, after, stable, upgrade_only, dir, lr)
-    ("A@v2/patch", "A", "ironclad", "v1", "v2", "v2", "no", "1", "0.2"),
-    ("B@v2/patch", "B", "ironclad", "v1", "v2", "v2", "no", "1", "-0.3"),
-    ("C@v3/patch", "C", "ironclad", "v2", "v3", "v3", "no", "-1", "0.4"),
-    ("D@v3/patch", "D", "silent", "v2", "v3", "v3", "yes", "1", "0.1")]
+    ("A@v0.2.0/patch", "A", "ironclad", "v0.1.0", "v0.2.0", "v0.2.0", "no", "1", "0.2"),
+    ("B@v0.2.0/patch", "B", "ironclad", "v0.1.0", "v0.2.0", "v0.2.0", "no", "1", "-0.3"),
+    ("C@v0.3.0/patch", "C", "ironclad", "v0.2.0", "v0.3.0", "v0.3.0", "no", "-1", "0.4"),
+    ("D@v0.3.0/patch", "D", "silent", "v0.2.0", "v0.3.0", "v0.3.0", "yes", "1", "0.1")]
 
 
 @pytest.fixture(scope="module")
@@ -894,7 +894,7 @@ def diag_ref(tmp_path_factory):
                        log_ratio=lr, mixed_direction="no", solo_estimable="yes")
                   for c, k, col, b, a, st, u, dr, lr in D_TWEAKS]).to_csv(
         d / "tweak_sizes.csv", index=False)
-    pd.DataFrame(dict(build_id=["v1", "v2", "v3"], branch="stable",
+    pd.DataFrame(dict(build_id=["v0.1.0", "v0.2.0", "v0.3.0"], branch="stable",
                       release_date=["2026-03-01", "2026-04-16", "2026-06-01"])).to_csv(
         d / "builds.csv", index=False)
     return d
@@ -904,9 +904,9 @@ def diag_placebos():
     """Hand-made placebo_all rows: A and B (one window) both fit pseudo cards P1-P6, with
     slightly different numbers; C fits P1-P3 only; D one card; one failed fit."""
     rows = []
-    for cpid, cards, patch, shift in (("A@v2/patch", 6, "first", 0.0),
-                                      ("B@v2/patch", 6, "first", 0.002),
-                                      ("C@v3/patch", 3, "second", 0.0)):
+    for cpid, cards, patch, shift in (("A@v0.2.0/patch", 6, "first", 0.0),
+                                      ("B@v0.2.0/patch", 6, "first", 0.002),
+                                      ("C@v0.3.0/patch", 3, "second", 0.0)):
         for i in range(1, cards + 1):
             beta = 0.01 * (i - 3.5) + shift
             rows.append(dict(card_patch_id=cpid, pseudo_card=f"P{i}", beta=beta, se=0.01,
@@ -914,7 +914,7 @@ def diag_placebos():
                              error="", patch=patch, fit_on="all offers",
                              color="ironclad", n_treated_offers=100 * i, n_offers=5000,
                              se_hc=0.01, se_iid=0.01, card_id=cpid[0]))
-    rows.append(dict(rows[0], card_patch_id="D@v3/patch", color="silent", patch="second",
+    rows.append(dict(rows[0], card_patch_id="D@v0.3.0/patch", color="silent", patch="second",
                      fit_on="upgraded offers", card_id="D"))
     rows.append(dict(rows[0], pseudo_card="P9", beta=np.nan, se=np.nan, z=np.nan,
                      error="ValueError: no offers"))
@@ -933,9 +933,9 @@ def test_placebo_pairs_dedupe(diag_ref):
     pairs = did.placebo_pairs(pl, ref=diag_ref)
     # 6 pairs in A/B's window + 3 in C's + 1 for D (upgraded offers: its own fit)
     assert len(pairs) == 10 and not pairs.duplicated(did.PAIR_KEY).any()
-    ab = pairs[pairs.window == "v1 -> v2"].set_index("pseudo_card")
+    ab = pairs[pairs.window == "v0.1.0 -> v0.2.0"].set_index("pseudo_card")
     assert (ab.n_tweaks_sharing == 2).all() and ab.card_patch_ids.eq(
-        "A@v2/patch B@v2/patch").all()
+        "A@v0.2.0/patch B@v0.2.0/patch").all()
     assert ab.beta["P1"] == pytest.approx(0.01 * -2.5 + 0.001)       # mean of A and B
     assert ab.z["P1"] == pytest.approx((-2.5 + -2.3) / 2)
     s = did.placebo_summary(pl, dedupe=True, ref=diag_ref).set_index(["split", "level"])
@@ -951,15 +951,15 @@ def test_placebo_vs_real_blank_below_five(diag_ref):
         "card_patch_id")
     assert pvr.n_placebo.tolist() == [6, 6, 3, 1]
     pl = 0.01 * (np.arange(1, 7) - 3.5) + 0.001                     # A/B window's pairs
-    a = pvr.loc["A@v2/patch"]
+    a = pvr.loc["A@v0.2.0/patch"]
     assert a.z_real == pytest.approx(5.0) and a.patch == "first"
     assert a.placebo_beta_mean == pytest.approx(pl.mean())
     assert a.placebo_beta_sd == pytest.approx(pl.std(ddof=1))
     assert a.empirical_p == (np.abs(pl) >= 0.05).mean() == 0.0
-    assert pvr.empirical_p["B@v2/patch"] == 1.0                     # |-0.001| is tiny
+    assert pvr.empirical_p["B@v0.2.0/patch"] == 1.0                     # |-0.001| is tiny
     assert a.calibrated_z == pytest.approx((0.05 - pl.mean()) / pl.std(ddof=1))
     # C has 3 placebos, D one: both blank
-    assert pvr.loc[["C@v3/patch", "D@v3/patch"], ["empirical_p", "calibrated_z"]
+    assert pvr.loc[["C@v0.3.0/patch", "D@v0.3.0/patch"], ["empirical_p", "calibrated_z"]
                    ].isna().all().all()
     by = did.placebo_vs_real_by_patch(pvr.reset_index(), diag_placebos(), ref=diag_ref)
     assert by[["patch", "who"]].values.tolist() == [["first", "real"], ["first", "placebo"],
@@ -997,9 +997,9 @@ def test_dose_response_sensitivity(diag_ref, tmp_path):
     k = 40
     ts = pd.DataFrame(dict(card_patch_id=[f"T{i}@v{2 + i % 2}/patch" for i in range(k)],
                            card_id=[f"T{i}" for i in range(k)], color="ironclad",
-                           before_builds=["v1", "v2"] * (k // 2),
-                           after_builds=["v2", "v3"] * (k // 2),
-                           stable_build=["v2", "v3"] * (k // 2), upgrade_only="no",
+                           before_builds=["v0.1.0", "v0.2.0"] * (k // 2),
+                           after_builds=["v0.2.0", "v0.3.0"] * (k // 2),
+                           stable_build=["v0.2.0", "v0.3.0"] * (k // 2), upgrade_only="no",
                            direction="1", log_ratio=rng.uniform(-0.5, 0.5, k).round(4),
                            mixed_direction="no", solo_estimable="yes"))
     ts.to_csv(tmp_path / "tweak_sizes.csv", index=False)

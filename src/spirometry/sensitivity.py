@@ -49,6 +49,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from spirometry.blind import assert_open
 from spirometry.meta import meta_regression
 
 SECOND_BEFORE = "v0.103.3"                 # before block of the second stable window
@@ -111,6 +112,7 @@ def prepare(fits):
     """A saved `run_all` table -> every fitted tweak with dose columns (mixed and upgrade-only
     kept, flagged). `fits` is indexed by card_patch_id or has that column."""
     d = fits.set_index("card_patch_id") if "card_patch_id" in fits.columns else fits
+    assert_open([d[c] for c in ("before_builds", "after_builds") if c in d], "fit windows")
     d = d[d.error.fillna("") == ""].copy()
     for c in ["direction", "log_ratio", "upgraded_log_ratio"]:   # text in some saved tables
         if c in d:

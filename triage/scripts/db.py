@@ -10,7 +10,9 @@ card_changes.csv's color overrides it where that table has the card (see _derive
 did.card_colors at it (a monkeypatch in this process only; src/ is not edited). It is
 checked by reproducing saved did_h3 fits to the last digit (i_fake_patch.py --check).
 
-Nothing here prints or writes run-level IDs.
+Nothing here prints or writes run-level IDs. The colors come from open builds only
+(spirometry.blind; added in triage U, after the saved fits were made: rerun
+i_fake_patch.py --check to confirm they still reproduce).
 
 For the final-table rerun (scripts/writeup/phil_runs.sh, outside the triage's sandbox):
 TRIAGE_COLORS=reference makes use_derived_colors() a no-op, so did.card_colors reads
@@ -23,6 +25,7 @@ import duckdb
 import pandas as pd
 
 from spirometry import did
+from spirometry.blind import is_sealed
 
 DB = os.environ.get("TRIAGE_DB", "data/runs/runs.duckdb")
 CHARS = {f"CHARACTER.{c.upper()}": c for c in did.CHARACTER_COLORS}
@@ -35,9 +38,11 @@ def connect():
 @functools.lru_cache(maxsize=1)
 def _derived(share=0.9):
     con = connect()
-    n = con.execute("""SELECT card_id, character, count(*) AS n FROM primary_offers
+    # open builds only (spirometry.blind): nothing is computed from a sealed record
+    n = con.execute("""SELECT build_id, card_id, character, count(*) AS n FROM primary_offers
                        GROUP BY ALL""").df()
     con.close()
+    n = n[~n.build_id.map(is_sealed)].groupby(["card_id", "character"], as_index=False).n.sum()
     n["color"] = n.character.map(CHARS)
     n = n.dropna(subset=["color"])
     tot = n.groupby("card_id").n.transform("sum")

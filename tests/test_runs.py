@@ -30,9 +30,13 @@ def write_page(snap, n, recs):
 
 
 def build(tmp_path, page_recs, workers=1, **kw):
+    # The fixture is synthetic (make_sample_runs.py) and two of its records carry v0.111.0,
+    # a sealed build (spirometry.blind): the parser tests keep every record, so they build
+    # with include_sealed. The seal itself is tested in test_runs_v2.py.
     snap, out = tmp_path / "snap", tmp_path / "out"
     for n, recs in enumerate(page_recs):
         write_page(snap, n, recs)
+    kw.setdefault("include_sealed", True)
     info, _ = runs.build(snap, out, workers=workers, key=KEY, key_source="test", ref=REF,
                          quiet=True, **kw)
     return info, duckdb.connect(str(out / "runs.duckdb"), read_only=True)
@@ -261,7 +265,10 @@ def test_retried_run_flagged_exact_copy_not(tmp_path):
     # restored save played on) makes the run_key retried. Pick-rate tables keep one copy as
     # before; the win tables (spirometry.wins) drop the run.
     from spirometry import wins
-    recs = lines()
+    # the schema-10 records carry v0.111.0, a sealed build that wins won't load
+    # (spirometry.blind); the fixture is synthetic, so here they move to v0.107.1, an open
+    # build released before their start dates
+    recs = [r.replace('"v0.111.0"', '"v0.107.1"') for r in lines()]
     retry = json.loads(recs[5])
     retry["run_hash"] = "d" * 16
     retry["map_point_history"] = [retry["map_point_history"][0][:4]]
@@ -269,7 +276,7 @@ def test_retried_run_flagged_exact_copy_not(tmp_path):
     assert rows(con0, f"SELECT retried FROM runs_dedup WHERE run_hash = '{SCHEMA10}'") \
         == [(False,)]
     assert not rows(con0, "SELECT count(*) FROM runs_dedup WHERE retried")[0][0]
-    early = wins.early_runs(con0, "necrobinder", ["v0.111.0"])
+    early = wins.early_runs(con0, "necrobinder", ["v0.107.1"])
     key = rows(con0, f"SELECT run_key FROM runs WHERE run_hash = '{SCHEMA10}'")[0][0]
     assert early.run_key.tolist() == [key]
     assert early.n_screens_reached.tolist() == [3]
@@ -284,8 +291,8 @@ def test_retried_run_flagged_exact_copy_not(tmp_path):
                      f"WHERE run_key = '{key}' GROUP BY 1") == [(SCHEMA10, 9, True)]
     assert rows(con, "SELECT count(*) FROM primary_offers WHERE retried") == [(9,)]
     # win tables: gone
-    assert wins.early_runs(con, "necrobinder", ["v0.111.0"]).empty
-    assert wins.early_offers(con, "necrobinder", ["v0.111.0"]).empty
+    assert wins.early_runs(con, "necrobinder", ["v0.107.1"]).empty
+    assert wins.early_offers(con, "necrobinder", ["v0.107.1"]).empty
 
 
 @pytest.mark.parametrize("field", ["win", "was_abandoned"])
@@ -547,7 +554,8 @@ def test_failing_pages_skipped_and_reported(tmp_path, monkeypatch):
     monkeypatch.chdir(REF.parent)
     monkeypatch.setenv(runs.SALT_ENV, "test")
     with pytest.raises(SystemExit) as e:
-        runs.main(["build", "--snapshot", str(snap), "--out", str(out), "--workers", "2"])
+        runs.main(["build", "--snapshot", str(snap), "--out", str(out), "--workers", "2",
+                   "--include-sealed"])
     assert e.value.code == 1
     con = duckdb.connect(str(out / "runs.duckdb"), read_only=True)
     meta = dict(rows(con, "SELECT key, value FROM build_info"))
@@ -567,7 +575,7 @@ def test_truncated_page_reported(tmp_path):
     data = gzip.compress("\n".join(lines()).encode())
     (snap / "page_00001.jsonl.gz").write_bytes(data[: len(data) // 2])
     info, _ = runs.build(snap, tmp_path / "out", workers=1, key=KEY, key_source="test",
-                         ref=REF, quiet=True)
+                         ref=REF, quiet=True, include_sealed=True)
     assert info["pages_parsed"] == 1 and info["pages_failed"] == "page_00001.jsonl.gz"
 
 

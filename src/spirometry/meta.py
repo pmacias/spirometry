@@ -12,6 +12,10 @@ same models:
 
 y = beta in log-odds (beta_lo), x = direction x ln(new/old) of the main field, weights
 1 / (se^2 + tau^2).
+
+The seal on builds after v0.107.1 (spirometry.blind) is not checked here: these functions
+take effect sizes, errors and doses only, never a window or a build. Their callers check
+it (sensitivity.prepare, export.tweaks, triage common.load_fits).
 """
 import numpy as np
 import pandas as pd

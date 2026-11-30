@@ -1,10 +1,10 @@
 """Anticipation check (did.anticipation_*) and the beta exposure table (spirometry.exposure)
 on synthetic offers with known structure, plus the real reference tables (no run data).
 
-Synthetic calendar: stable v1 (old card) from 03-01, first beta of the change 03-21,
-stable v2 (new card) from 04-10. Old-build runs start 03-01 to 04-09, so 20 days on each
-side of the beta date; v2 runs 04-10 to 05-09. v1b is a second old-version stable build
-(identical card versions, used by another window) and v0 an identical one outside every
+Synthetic calendar: stable v0.1.0 (old card) from 03-01, first beta of the change 03-21,
+stable v0.2.0 (new card) from 04-10. Old-build runs start 03-01 to 04-09, so 20 days on each
+side of the beta date; v0.2.0 runs 04-10 to 05-09. v0.1.1 is a second old-version stable build
+(identical card versions, used by another window) and v0.0.0 an identical one outside every
 window. A smoke test on real pages runs only when SPIROMETRY_SMOKE_DB is set.
 """
 import json
@@ -18,7 +18,7 @@ import pytest
 from spirometry import did, exposure
 
 CARDS = [f"C{i}" for i in range(8)]
-CPID = "C0@v2/patch"
+CPID = "C0@v0.2.0/patch"
 T0, TB, TS = pd.Timestamp("2026-03-01"), pd.Timestamp("2026-03-21"), pd.Timestamp("2026-04-10")
 WINDOW_COLS = ["level", "event_id", "card_id", "change_kind", "members", "branch",
                "before_builds", "after_builds", "clean", "reason", "control_exclusions",
@@ -26,31 +26,32 @@ WINDOW_COLS = ["level", "event_id", "card_id", "change_kind", "members", "branch
 
 
 def make_ref(ref, beta_date=TB):
-    """Reference folder: one card-patch window v1 -> v2 (C0 treated, C7 excluded), a second
-    window that uses v1b, card versions (v0, v1, v1b identical; v2 changes C0; C5 has a
-    bug-fix behavior event on v1b only), builds, beta exposure, colors."""
+    """Reference folder: one card-patch window v0.1.0 -> v0.2.0 (C0 treated, C7 excluded), a second
+    window that uses v0.1.1, card versions (v0.0.0, v0.1.0, v0.1.1 identical; v0.2.0 changes C0; C5 has a
+    bug-fix behavior event on v0.1.1 only), builds, beta exposure, colors."""
     ref.mkdir(parents=True, exist_ok=True)
     win = lambda eid, card, b, a: dict(level="card_patch", event_id=eid, card_id=card,
                                        change_kind="tweak", branch="stable",
                                        before_builds=b, after_builds=a, clean="yes",
                                        control_exclusions="C7")
-    pd.DataFrame([win(CPID, "C0", "v1", "v2"), win("C6@v3/patch", "C6", "v1b", "v3")],
+    pd.DataFrame([win(CPID, "C0", "v0.1.0", "v0.2.0"),
+                  win("C6@v0.3.0/patch", "C6", "v0.1.1", "v0.3.0")],
                  columns=WINDOW_COLS).fillna("").to_csv(ref / "windows.csv", index=False)
-    rel = dict(v0="2026-02-20", v1="2026-03-01", v1b="2026-03-05", v2="2026-04-10",
-               v3="2026-05-20")
+    rel = {"v0.0.0": "2026-02-20", "v0.1.0": "2026-03-01", "v0.1.1": "2026-03-05",
+           "v0.2.0": "2026-04-10", "v0.3.0": "2026-05-20"}
     pd.DataFrame(dict(build_id=list(rel), branch="stable", release_date=list(rel.values()))
                  ).to_csv(ref / "builds.csv", index=False)
     rows = []
     for c in CARDS:
         for b in rel:
             rows.append(dict(card_id=c, build_id=b, branch="stable", release_date=rel[b],
-                             version="2" if (c == "C0" and b in ("v2", "v3")) else "1",
+                             version="2" if (c == "C0" and b in ("v0.2.0", "v0.3.0")) else "1",
                              event_ids="", behavior_event_ids="C5@fix" if
-                             (c == "C5" and b == "v1b") else "", note=""))
+                             (c == "C5" and b == "v0.1.1") else "", note=""))
     pd.DataFrame(rows).to_csv(ref / "card_versions.csv", index=False)
     pd.DataFrame(dict(card_id=["C0"], color=["ironclad"])).to_csv(ref / "card_changes.csv",
                                                                    index=False)
-    pd.DataFrame([dict(card_patch_id=CPID, card_id="C0", color="ironclad", stable_build="v2",
+    pd.DataFrame([dict(card_patch_id=CPID, card_id="C0", color="ironclad", stable_build="v0.2.0",
                        stable_date="2026-04-10", first_beta_build="vb",
                        first_beta_date=str(beta_date.date()), lead_days="",
                        upgrade_only="no")]).to_csv(ref / "beta_exposure.csv", index=False)
@@ -66,10 +67,10 @@ def ref(tmp_path):
 
 
 def synth(gap, *, n_old=4000, n_new=3000, screens=15, stragglers=0, seed=0,
-          builds_old=("v1",)):
+          builds_old=("v0.1.0",)):
     """Offers in offers_with_version's columns. Old-build runs start uniformly 03-01 to
-    04-09 (on builds_old at random), new-build (v2) runs 04-10 to 05-09, and `stragglers`
-    v1 runs after 04-10. Each run: an ascension, uploader group (30% tagged), a run effect,
+    04-09 (on builds_old at random), new-build (v0.2.0) runs 04-10 to 05-09, and `stragglers`
+    v0.1.0 runs after 04-10. Each run: an ascension, uploader group (30% tagged), a run effect,
     `screens` screens of 3 of the 8 cards at random. Pick probability: card baseline
     (0.2-0.5) + run effect + gap(day, on_new_build) on C0, where day = days since 03-01."""
     rng = np.random.default_rng(seed)
@@ -77,7 +78,7 @@ def synth(gap, *, n_old=4000, n_new=3000, screens=15, stragglers=0, seed=0,
                            rng.uniform(40, 60, stragglers)])
     new = np.r_[np.zeros(n_old, bool), np.ones(n_new, bool), np.zeros(stragglers, bool)]
     old_b = rng.choice(list(builds_old), n_old + stragglers)
-    build = np.where(new, "v2", np.r_[old_b[:n_old], np.full(n_new, ""), old_b[n_old:]])
+    build = np.where(new, "v0.2.0", np.r_[old_b[:n_old], np.full(n_new, ""), old_b[n_old:]])
     nr = len(days)
     u = rng.normal(0, 0.08, nr)
     asc = rng.integers(0, 10, nr)
@@ -142,7 +143,7 @@ def test_ramp_is_recovered(ref):
     # a ratio of two noisy estimates: 0.51-0.62 over seeds 1, 11, 21 (truth 2/3)
     assert 0.45 < a["ratio_to_main"] < 0.8
     assert a["days_pre"] == 20 and a["days_post"] == 20
-    assert a["builds"] == "v1 v1b" or a["builds"] == "v1"
+    assert a["builds"] == "v0.1.0 v0.1.1" or a["builds"] == "v0.1.0"
     assert a["formula"].startswith("picked ~ treat_postbeta | card_id^upg")
 
 
@@ -208,18 +209,18 @@ def test_uninformative(tmp_path):
 
 def test_old_version_builds_and_behavior(tmp_path):
     ref = make_ref(tmp_path)
-    # v0 has identical versions but is in no window; v1b is in another window
-    assert did.old_version_builds(CPID, ref=ref) == (["v1", "v1b"], ["C5"])
-    assert did.old_version_builds(CPID, widen=False, ref=ref) == (["v1"], [])
-    con = synth(at_stable, seed=6, stragglers=500, builds_old=("v1", "v1b"))
+    # v0.0.0 has identical versions but is in no window; v0.1.1 is in another window
+    assert did.old_version_builds(CPID, ref=ref) == (["v0.1.0", "v0.1.1"], ["C5"])
+    assert did.old_version_builds(CPID, widen=False, ref=ref) == (["v0.1.0"], [])
+    con = synth(at_stable, seed=6, stragglers=500, builds_old=("v0.1.0", "v0.1.1"))
     df, info = did.load_anticipation(con, CPID, ref=ref)
-    assert set(df.build_id) == {"v1", "v1b"} and info["behavior_differs"] == "C5"
+    assert set(df.build_id) == {"v0.1.0", "v0.1.1"} and info["behavior_differs"] == "C5"
     assert info["n_offers_dropped_after_stable"] == 500 * 15 * 3
     assert (df.start_time < TS).all()
     a = did.anticipation_check(con, CPID, data=(df, info), ref=ref, beta_main=0.1,
                                se_main=0.01)
     assert a["behavior_dropped"] == "C5" and not a["treated_behavior_differs"]
-    assert "v1 pre" in a["treated_offers_by_build"] and "v1b post" in \
+    assert "v0.1.0 pre" in a["treated_offers_by_build"] and "v0.1.1 post" in \
         a["treated_offers_by_build"]
     kept = did.load_anticipation(con, CPID, until_stable=False, ref=ref)[1]
     assert kept["n_offers_dropped_after_stable"] == 0

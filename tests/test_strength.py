@@ -1,6 +1,6 @@
 """spirometry.strength on synthetic runs with known structure (no network, no run data).
 
-Two blocks of runs (build v1 = before, v2 = after) go into an in-memory DuckDB shaped like
+Two blocks of runs (build v0.1.0 = before, v0.2.0 = after) go into an in-memory DuckDB shaped like
 runs.duckdb (tests/test_wins.fake_db), so the whole path from SQL to the change runs. As in
 tests/test_wins.py, a hidden skill raises both picking and winning. A smoke test on real
 pages runs only when SPIROMETRY_SMOKE_DB points to a runs.duckdb built from fetched pages.
@@ -19,8 +19,8 @@ from test_wins import fake_db
 
 CARDS = [f"C{i}" for i in range(10)]
 X, CHANGED = "C0", "C9"                 # C9 changed in the same patch: not a control
-CPID = "C0@v2/patch"
-RELEASE = {"v1": pd.Timestamp("2026-04-16"), "v2": pd.Timestamp("2026-05-07")}
+CPID = "C0@v0.2.0/patch"
+RELEASE = {"v0.1.0": pd.Timestamp("2026-04-16"), "v0.2.0": pd.Timestamp("2026-05-07")}
 N = 30_000                              # runs per block
 
 
@@ -41,15 +41,15 @@ def make_ref(ref):
     (ref / "raw").mkdir()
     (ref / "raw" / "cards.json").write_text(json.dumps(
         [{"id": c, "color": "ironclad"} for c in CARDS] + [{"id": "Y", "color": "silent"}]))
-    win = lambda c, excl: dict(level="card_patch", event_id=f"{c}@v2/patch", card_id=c,
-                               change_kind="tweak", branch="stable", before_builds="v1",
-                               after_builds="v2", clean="yes", control_exclusions=excl,
+    win = lambda c, excl: dict(level="card_patch", event_id=f"{c}@v0.2.0/patch", card_id=c,
+                               change_kind="tweak", branch="stable", before_builds="v0.1.0",
+                               after_builds="v0.2.0", clean="yes", control_exclusions=excl,
                                control_behavior_flags="")
     pd.DataFrame([win(X, CHANGED), win("C5", f"{X} {CHANGED}"), win("C4", "")]).to_csv(
         ref / "windows.csv", index=False)
-    tw = lambda c, up, solo: dict(card_patch_id=f"{c}@v2/patch", card_id=c,
-                                  color="ironclad", stable_build="v2", before_builds="v1",
-                                  after_builds="v2", main_field="damage", old="6",
+    tw = lambda c, up, solo: dict(card_patch_id=f"{c}@v0.2.0/patch", card_id=c,
+                                  color="ironclad", stable_build="v0.2.0", before_builds="v0.1.0",
+                                  after_builds="v0.2.0", main_field="damage", old="6",
                                   new="8", log_ratio="0.2877",
                                   upgrade_only=up, solo_estimable=solo, direction="1")
     pd.DataFrame([tw(X, "no", "yes"), tw("C5", "yes", "yes"), tw("C4", "no", "no")]).to_csv(
@@ -104,9 +104,9 @@ def block(n, build, *, effects=None, weights=None, base=0.3, skill_win=0.12,
 
 
 def window_db(before, after, seed=0):
-    """A DB with a before block on v1 and an after block on v2 (kwargs for block())."""
-    b = block(N, "v1", seed=seed, **before)
-    a = block(N, "v2", seed=seed + 1, **after)
+    """A DB with a before block on v0.1.0 and an after block on v0.2.0 (kwargs for block())."""
+    b = block(N, "v0.1.0", seed=seed, **before)
+    a = block(N, "v0.2.0", seed=seed + 1, **after)
     return fake_db(pd.concat([b[0], a[0]], ignore_index=True),
                    pd.concat([b[1], a[1]], ignore_index=True))
 
@@ -166,7 +166,7 @@ def test_planted_change(planted):
 def test_block_fits_match_wins(planted, ref):
     # block_estimates reuses one run frame; its numbers are wins.itt / first_stage / iv's
     con, res = planted
-    data = wins.load_early(con, "ironclad", ["v2"], ref=ref)
+    data = wins.load_early(con, "ironclad", ["v0.2.0"], ref=ref)
     row = res.blocks.set_index(["card_id", "block"]).loc[(X, "after")]
     assert row.itt_beta == pytest.approx(wins.itt(data, X)["beta"], rel=1e-9)
     assert row.itt_se == pytest.approx(wins.itt(data, X)["se"], rel=1e-9)
@@ -182,7 +182,7 @@ def test_stacked_fit_equals_difference(planted, ref):
     import pyfixest as pf
     con, res = planted
     d = []
-    for blk, b in (("before", "v1"), ("after", "v2")):
+    for blk, b in (("before", "v0.1.0"), ("after", "v0.2.0")):
         f = wins.run_frame(wins.load_early(con, "ironclad", [b], ref=ref), X)
         d.append(f.assign(after=int(blk == "after")))
     d = pd.concat(d, ignore_index=True)
@@ -307,7 +307,7 @@ def test_min_offered_and_disjoint_blocks(planted, ref):
     assert np.isnan(t.iv_change) and "fewer than 1000000 offered runs" in t.iv_reason
     assert np.isnan(t.itt_change) and t.n_controls_skipped_few == 8
     # a run in both blocks breaks sqrt(se_b^2 + se_a^2): refused
-    b = wins.load_early(con, "ironclad", ["v1"], ref=ref)
+    b = wins.load_early(con, "ironclad", ["v0.1.0"], ref=ref)
     with pytest.raises(ValueError, match="in both blocks"):
         run(con, ref, data=(b, b))
 
@@ -326,8 +326,8 @@ def test_options_end_to_end(ref):
     pooled = treated(run(con, ref, pooled_groups=True, balance=False))
     assert pooled.pooled_groups and np.isfinite(pooled.iv_change)
     with pytest.raises(ValueError, match="K = 3"):
-        run(con, ref, K=1, data=(wins.load_early(con, "ironclad", ["v1"], ref=ref),
-                                 wins.load_early(con, "ironclad", ["v2"], ref=ref)))
+        run(con, ref, K=1, data=(wins.load_early(con, "ironclad", ["v0.1.0"], ref=ref),
+                                 wins.load_early(con, "ironclad", ["v0.2.0"], ref=ref)))
 
 
 def test_strength_all_and_cache(planted, ref, tmp_path):
@@ -336,8 +336,8 @@ def test_strength_all_and_cache(planted, ref, tmp_path):
     out = strength.strength_all(con, ref=ref)
     elapsed = time.perf_counter() - t0
     s = out.summary.set_index("card_patch_id")
-    assert list(s.index) == [CPID, "C5@v2/patch"]           # C4 isn't solo-estimable
-    assert s.loc["C5@v2/patch", "skipped"].startswith("upgrade-only")
+    assert list(s.index) == [CPID, "C5@v0.2.0/patch"]           # C4 isn't solo-estimable
+    assert s.loc["C5@v0.2.0/patch", "skipped"].startswith("upgrade-only")
     assert s.loc[CPID, "skipped"] == ""
     assert s.loc[CPID, "iv_change"] == pytest.approx(treated(res).iv_change)
     assert s.loc[CPID, "log_ratio"] == "0.2877"             # tweak_sizes columns carried
@@ -355,7 +355,7 @@ def test_strength_all_and_cache(planted, ref, tmp_path):
 
 def test_balance_random_offers(planted, ref):
     con, _ = planted
-    data = wins.load_early(con, "ironclad", ["v1"], ref=ref)
+    data = wins.load_early(con, "ironclad", ["v0.1.0"], ref=ref)
     b = strength.balance_check(data, X)
     assert b["p_joint"] > 0.01 and b["max_abs_std_diff"] < 0.05
     assert set(b["table"].covariate) == {"ascension", "week", "group", "build_id",
@@ -367,7 +367,7 @@ def test_balance_random_offers(planted, ref):
     assert s.balance_p_joint_before > 0.01 and s.balance_p_joint_after > 0.01
     # few runs (the fetched pages hold dozens per character and build): levels with a run
     # or two would fit exactly and make the robust test reject; they are pooled instead
-    small = wins.load_early(fake_db(*block(300, "v1", seed=17)), "ironclad", ["v1"],
+    small = wins.load_early(fake_db(*block(300, "v0.1.0", seed=17)), "ironclad", ["v0.1.0"],
                             ref=ref)
     al = strength.balance_all(small, "ironclad", min_offered=20, ref=ref)
     assert al["n_cards"] == 10 and al["n_fail"] <= 2
@@ -377,9 +377,9 @@ def test_balance_offer_depends_on_skill(ref):
     # iv_primer section 7's "offer depends on skill": skilled runs are offered X more.
     # Skill is hidden, but skilled players play higher ascensions, so offered runs sit at
     # higher ascension and the check fails; IV inherits the bias.
-    runs, offers = block(N, "v1", effects={X: 0.0}, weights={X: 3}, offer_skill=0.5,
+    runs, offers = block(N, "v0.1.0", effects={X: 0.0}, weights={X: 3}, offer_skill=0.5,
                          seed=15)
-    data = wins.load_early(fake_db(runs, offers), "ironclad", ["v1"], ref=ref)
+    data = wins.load_early(fake_db(runs, offers), "ironclad", ["v0.1.0"], ref=ref)
     b = strength.balance_check(data, X)
     asc = b["table"].set_index("covariate").loc["ascension"]
     assert b["p_joint"] < 1e-6 and asc.std_diff > 0.1

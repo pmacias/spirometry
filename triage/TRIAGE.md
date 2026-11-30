@@ -5516,3 +5516,411 @@ not verified.
 - **Runtime:** `--check` 42 s; part 1 46 s (peak memory 3.8 GB); 2a 29 minutes (5.3 GB); 2b
   47 s; 2c 15 minutes (3.4 GB); part 3 2 minutes for the beta fits and 22 s for the tables;
   `pytest tests` 3.6 minutes.
+
+---
+
+## U. Per-build export files: open-build refresh and a sealed copy of Major Update 3 — DATA
+
+**DATA TOOLING, no analysis.** Proposed by Phil (2026-11-30). Two jobs: (1) a refresh of the
+run tables for the **open** builds (v0.107.1 and earlier) from Spire Codex's per-build export
+files, compared with the current 2,071-page tables by counts only; (2) a **sealed** copy of
+every later build, downloaded and checksummed but never parsed or analysed, so predictions
+for Major Update 3 can be committed before any of its outcomes are seen. Nothing in this
+section changes the factors, the numbers module, the guide, `results/` or any headline
+result; there are no refits. Code: `scripts/fetch_builds.py` (download), `src/spirometry/blind.py`
+(the seal), `src/spirometry/runs.py` (per-build input, parser 1.8.0),
+`triage/scripts/u_refresh.py` (part 3 comparison). Tables: `triage/out_final/u_*.csv`. No
+figures.
+
+### Rules and what each outcome means, written before running
+
+Written 2026-11-30, before any code of this section existed and before any output file was
+scanned for sealed rows. What I had looked at: CLAUDE.md, SPIROMETRY.md (Data sources, Run
+tables, Audit decisions), `notes/run_schema.md`, `scripts/snapshot_export.py`,
+`src/spirometry/runs.py`, the loaders in `did.py`, `wins.py`, `strength.py`, `sensitivity.py`,
+`export.py`, `checks.py`, `triage/scripts/common.py` and `db.py`; the API's OpenAPI text for
+`/api/exports/runs` and `/api/exports/runs/manifest`; the manifest of 2026-11-30 (every
+version's runs, bytes, sha256, url and data_through, the allowed metadata); counts of
+`windows.csv` rows that name a build after v0.107.1, by level and branch (none at level
+`card_patch`; 128 beta event rows); and `triage/out_final/r_token_windows.csv` (open windows
+only). Git is not attempted, as instructed; the order rests on this note. **(Phil)** marks
+rules as given; **(mine)** what the prompt left open.
+
+#### Blinding rules
+
+- **(Phil)** Sealed = any `build_id` that sorts after v0.107.1 by version order (v0.108.0 on,
+  including `-rc` builds and builds that appear later). Open = v0.107.1 and earlier.
+- **(Phil)** Allowed on sealed builds: manifest metadata (runs, bytes, sha256), file
+  checksums, and `builds.csv` metadata (branch, release date from the patch notes). Nothing
+  computed from a sealed record's contents: no counts by card, pick, win, character,
+  ascension or date.
+- **(Phil)** `spirometry.blind`: `SEALED_AFTER = "v0.107.1"`, `is_sealed(build_id)`,
+  `assert_open(build_ids)` raising a clear error. Called in the run-table build (sealed files
+  and records skipped unless `--include-sealed`, which nothing in this task passes) and at the
+  entry of every fit, placebo, export and triage helper that takes a window or a set of
+  builds.
+- **(mine) Version order.** `vMAJOR.MINOR.PATCH[-PRE]`, compared as integers; a pre-release
+  (`-rc.N`, `-beta`) sorts *before* its release and its dot-separated parts compare
+  numerically where numeric (rc.2 < rc.10). So v0.107.1-rc.2 is open, v0.108.0-rc.1 and
+  v0.109.0-rc.1 are sealed. A `build_id` that doesn't parse (missing, empty, or another
+  shape) counts as **sealed** (fail closed). The seal is lifted only by editing
+  `SEALED_AFTER` in a commit after the predictions are committed; there is no environment
+  override.
+- **(mine) The rest of the manifest.** The manifest is saved verbatim, so its `url` and
+  `data_through` (newest submission time in each file) and its top-level fields are in the
+  repo for sealed builds too. I take these as manifest metadata like runs and bytes: a
+  submission timestamp says nothing about a run's contents. Nothing else is derived from it.
+- **(mine) Page-based builds.** The 2,071-page snapshot holds sealed records (v0.108.0 to
+  v0.111.0). With the seal in the build, `python -m spirometry.runs build` on pages now skips
+  them by default too (and records whose `build_id` doesn't parse), counting them in
+  `build_info`. Reproducing the current `data/runs` `build_info` exactly therefore needs
+  `--include-sealed` (Phil's call; it re-reads records already in the old tables, already
+  disclosed below). The parser test on a few pages runs on early pages with no sealed
+  record, so it reproduces without the flag. "Exactly" means every key of the old
+  `build_info` has the same value, except the ones that describe the run itself
+  (`parser_version`, `built_at_utc`, `snapshot_dir`, timings, workers, library versions);
+  new keys are added beside them.
+- **(mine) Where the guard goes.** `did`: `window`, `window_changes`, `load_block_data`,
+  `_load_offers`, `_block_counts` (the placebo counts), `load_anticipation` when given builds.
+  `wins`: the parameter builder every loader goes through (so `strength` too, plus its own
+  entry). `sensitivity.prepare`, `export.tweaks`, `triage/scripts/common.load_fits` (on the
+  fits' before/after builds; `checks` goes through `sensitivity.prepare`). `meta` takes only
+  effect sizes, errors and doses, no window or build, so it gets no call; this is stated in
+  its docstring. Two existing helpers read *all* builds without taking a set:
+  `triage/scripts/db._derived` (card colors from offer counts) is restricted to open builds,
+  which can change a derived color only if a card's colour depended on sealed offers, and
+  `i_fake_patch.py --check` should be rerun by Phil to confirm the saved fits still reproduce;
+  `export.play_dates` (the primary population's play-date range, written into
+  `results/meta.json`) is left as is, since changing it would change `results/` on the next
+  export. It is on the disclosure list and in the open items.
+- **(mine) The disclosure scan** reads only column names and, per file, which columns are
+  non-null on rows that name a sealed build. A row "names a sealed build" when any text cell
+  holds a version string that `is_sealed` calls sealed (a `build_id`, a window like
+  "v0.108.0 -> v0.109.0", an event id like `CARD@v0.109.0`). For `data/runs` the child tables
+  (`run_players`, `card_offers`, `shop_offers`) have no `build_id`; they are checked through
+  `run_hash` against `runs`. The script prints no value and no count of sealed rows. Text
+  files (Markdown, Typst) that mention a sealed version in prose are not tables and are not
+  listed. Whether a file holds "only counts or any outcome" is my call from the non-null
+  column names: an outcome is anything computed from picks, wins, floors, deck or offers'
+  results (rates, β, z, τ, SEs, fits), and any per-card, per-character, per-ascension or
+  per-date breakdown of sealed records is listed as such even when it is a count.
+- **(mine) `builds.csv`.** `reference/raw/` is closed in this session (the sandbox denies
+  it), so the post-v0.107.1 rows are left for Phil, as the prompt says. The wiki pages needed
+  are listed in the results. No row is added with guessed values, and none blank either:
+  adding a build to `builds.csv` makes it `released` for the parser and enters the treatment
+  build, so it waits for the dates.
+
+#### Part 1. `scripts/fetch_builds.py`
+
+- **(Phil)** Fetch the manifest, save it verbatim to
+  `reference/exports_manifest/<generated_at date>.json`. `--open` downloads every open build
+  (rc included) into `sts2_builds/<manifest date>/<build_id>.jsonl.gz`; `--sealed` every
+  sealed build into `sts2_sealed/<manifest date>/`; `--builds` names specific ones. Stream to
+  `.part`, verify sha256 against the manifest, rename; resume a `.part`; skip a file whose
+  sha256 already matches; obey 429 `Retry-After` by the wall clock; lock file per folder.
+  Sealed files are only checksummed, never decompressed. Log per file: build_id, bytes,
+  sha256 ok, manifest runs. Tested here on the `-rc` builds only.
+- **(mine)** A named build goes to the folder its seal status says, whatever flag is given.
+  Bytes are read raw (`decode_content=False`), so a server that labels the file
+  `Content-Encoding: gzip` can't make the client decompress it. 503 with `Retry-After` is
+  handled like 429. At least 6 s between requests to spire-codex.com (the 10-per-minute rule
+  for non-export endpoints; whether the static files count against the export's 120/hour
+  budget is unknown). A same-day manifest with different content is saved as
+  `<date>T<HHMMSS>.json` instead of overwriting. A file that fails its checksum is kept as
+  `<build_id>.jsonl.gz.bad` and reported; the run continues and exits 1. `--plan` prints the
+  selection and sizes from a saved manifest without downloading.
+
+#### Part 2. Run tables from per-build files
+
+- **(Phil)** `python -m spirometry.runs build` reads per-build files, splits each into parts
+  of a fixed number of records (one Parquet file per part per table), records `source_file` /
+  `source_line` instead of `source_page` / `source_line`, dedupes on `run_hash` as now,
+  skips sealed builds (`assert_open`), parser version bumped. Old page builds still work and
+  reproduce. Output `data/runs_v2/` with its own `runs.duckdb`; `data/runs/` untouched.
+- **(mine)** Input chosen by `--builds-dir DIR` (per-build mode) versus `--snapshot` (pages,
+  the default, unchanged). Part size 1,000 lines (`--part-size`), the old page size, so a part
+  costs what a page did. `source_file` is the build file's name and `source_line` the 0-based
+  line in the whole file (not in the part); the part number is only in the Parquet file name
+  (`<build_id>.part_NNNNN.parquet`). The views order copies by (`source_file`,
+  `source_line`) where they ordered by (`source_page`, `source_line`): within a file that is
+  the file's own order (submission order if the dump keeps the export's order: **not yet
+  verified**); across files it is the file name's order, which matters only for the ~40 runs
+  recorded under two build ids. The main process streams each file and hands parts to
+  workers, so one large file (v0.107.1, 3.3 GB) is parsed in parallel. A record whose
+  `build_id` differs from its file's is kept under its own `build_id` and counted
+  (`records_build_mismatch`); a sealed one is skipped like any sealed record. Expected
+  runtime comes from one timed part on the open rc files and the fixture.
+
+#### Part 3. Comparison (after Phil's download and build)
+
+- **(Phil)** Open builds only, counts only, no pick rates, no fits. Per build: distinct runs
+  and primary runs, old vs new; share of new records with a non-null `player_token` and
+  distinct tokens; run_hashes in old missing from new and in new missing from old (counts).
+  For the two patch windows: primary runs and offers per block, weeks 0–3 and all weeks, old
+  vs new; token holders who played both blocks (R part 2's subset), old vs new.
+- **(mine) Definitions.** Distinct runs = distinct `run_key` among a build's records; primary
+  runs = `runs_dedup` rows passing the primary filter (`PRIMARY_RUN_FILTER`); distinct tokens
+  = distinct `uploader_hash` (count only). Windows: first = v0.99.1 → v0.103.2, second =
+  v0.103.3 → v0.107.1 (the stable `card_patch` windows). Weeks as `did.load_block_data`: whole
+  weeks from the first after-build's release date; "weeks 0–3" keeps after-block offers with
+  week ≤ 3 and the whole before block (the h3 convention), so the before block is the same in
+  both horizons. Block offers = every `primary_offers` row on the block's builds. R's subset
+  = per character and window, tokens with at least one offer of that character's own-color
+  cards in each block, weeks 0–3, as `r_dose.token_subset` on `did.load_block_data`; the color
+  map is `db.derived_colors` from the old tables (open builds), used for both tables.
+- **(mine) Startup gate.** On the old tables the script must reproduce
+  `r_token_windows.csv`'s `n_tokens_both` for all ten character windows, and the two
+  `build_info` tables must carry the same `key_fingerprint` (same hashing key, so
+  `uploader_hash` means the same in both); it stops otherwise. A run_hash missing from one side is attributed to the build it has on the
+  side that has it.
+- **(Phil) Declared expectation, to check, not assume:** the second window's after block
+  (v0.107.1) grows most, mostly in later weeks; weeks 0–3 grow little, since late uploads of
+  old runs are a small share. **(mine) Read as three tests, each reported yes/no:** (a)
+  v0.107.1's relative growth in primary offers, all weeks, is the largest of the four blocks;
+  (b) more than half of v0.107.1's added primary offers fall in weeks 4 and later; (c) in each
+  after block, primary offers in weeks 0–3 grow by less than 10%. The expectation holds if all
+  three do.
+- **(mine) Privacy.** Every `u_*.csv` is checked: no column named like a hash, token, run
+  key, seed or player; no text value that looks like a hex hash (12+ characters); tokens only
+  as counts.
+
+### Results
+
+Everything below in section U was done after the text above was written.
+
+### Answer
+
+**The seal is in place, and the tooling for both jobs is built and tested, but nothing is
+downloaded yet and part 3 hasn't run.** `spirometry.blind` puts the line at v0.107.1, and
+every shared loader, fit, placebo, export and triage helper that takes builds now refuses a
+sealed one. The run build skips sealed files without opening them and skips sealed records
+inside open files. Parser 1.8.0 reads the per-build files into `data/runs_v2/` and still
+reproduces parser 1.7.0 exactly on page input: on 2,000 freshly fetched records, every data
+key of `build_info` and every row of the seven tables and views is the same. The downloader
+passes its offline tests. Its live test on the `-rc` builds got HTTP 404 for every static file
+from this sandbox, the full dump included, so the open and sealed copies, and the comparison,
+wait for Phil's Mac. The disclosure list shows that sealed-build outcomes were already
+computed before the seal, in the run and audit tables and in three triage R tables (placebo β
+and τ at three update-3 beta boundaries). `results/` has none. [computed]
+
+### Declared outcomes [computed]
+
+| Item | Result |
+|---|---|
+| `blind.py`: `SEALED_AFTER`, `is_sealed`, `assert_open` | Done; 42 tests (version order incl. `-rc` and v0.1xx.y, sealed windows raise, open windows unchanged, each guarded entry point) |
+| Guards | `did` (6 entry points), `wins` (all loaders; `strength` too), `strength_all`, `sensitivity.prepare` (so `checks`), `export.tweaks`, `common.load_fits`; `db.derived_colors` open builds only; `meta` takes no builds |
+| Part 1, `fetch_builds.py` | Written; 13 offline tests pass. Live `-rc` test: 404 for all 9 files (and for the full dump and a non-rc tiny file); nothing downloaded |
+| Part 2, parser 1.8.0 | Written; page builds reproduce 1.7.0 (fixture: 2 layouts; 2 fetched pages, 2,000 records: 41 of 41 data keys, 7 of 7 tables identical); per-build input gives the same rows as pages |
+| Part 3, comparison | Script written (`u_refresh.py --part 3`); **not run**: needs Phil's download and build |
+| Declared expectation (a, b, c) | **Not yet checked** (part 3) |
+| `builds.csv` | Not edited: `reference/raw/` closed; wiki pages listed below |
+| Disclosure list | 25 entries (`u_disclosure.csv`); copied into SPIROMETRY.md, "Blinding: sealed builds" |
+
+### Checks and changes after the rules [computed]
+
+- **Synthetic test builds renamed.** The fail-closed rule (a non-version `build_id` is
+  sealed) made about 60 synthetic tests fail: `test_did`, `test_wins`, `test_strength`,
+  `test_anticipation` and `test_site_figures` name their made-up builds `v1`, `v2`, `v3`,
+  `v1b`, `v0`. They are renamed `v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.1.1`, `v0.0.0` (same
+  lexical order; `slay-the-stats/v1` left alone). I kept the rule rather than relax it:
+  relaxing it would let a malformed id such as `V0.108.0` or `v0.108` through.
+- **The fixture has two synthetic v0.111.0 records** (the schema-10 pair). `test_runs.py`
+  now builds with `include_sealed=True` (the parser tests keep every record), and the one test
+  that calls `wins` on them relabels them to v0.107.1 for that test. The seal in the build is
+  tested in `test_runs_v2.py`.
+- **`reference/` is not writable from the sandbox**, so the manifest couldn't be saved where
+  the rule says. `fetch_builds.py` got `--manifest-dir` (default
+  `reference/exports_manifest/`). The test manifest went to the scratchpad, and Phil's first
+  run saves the committed copy. `.gitignore` is denied too (lines below).
+- **The parallel build can't run in the sandbox** (process pools need a system call it
+  blocks). The pool code path is tested with a thread pool standing in, and the
+  process-pool test is left for Phil's machine.
+- **`records_read` keeps its old meaning** (records parsed into the tables). Skipped sealed
+  records are counted separately, so with `--include-sealed` it equals parser 1.7.0's.
+
+### Part 1. Download tool [computed]
+
+`scripts/fetch_builds.py`. Manifest of 2026-11-30 08:39 UTC (`generated_at`), 47 versions:
+
+| Side | Files | Size | Manifest runs | Folder |
+|---|---|---|---|---|
+| Open (≤ v0.107.1, rc included) | 33 | 8.01 GB | 2,402,036 | `sts2_builds/2026-11-30/` |
+| Sealed (≥ v0.108.0, rc included) | 14 | 3.61 GB | 930,996 | `sts2_sealed/2026-11-30/` |
+
+The largest open file is v0.107.1 (3.27 GB, 977,732 runs). The open `-rc` files are
+v0.105.0-rc.3, v0.106.0-rc.5, v0.107.0-rc.1, v0.107.0-rc.2 and v0.107.1-rc.2. The sealed ones
+are v0.109.0-rc.1, v0.113.0-rc.5, -rc.7 and -rc.8. **Live test:** all 9 `-rc` files answered
+404 at `https://spire-codex.com/exports/runs-<build>.jsonl.gz`, the URL the manifest gives and
+the one `?version=` redirects to (checked once with `v0.107.1-rc.2`: 302 to that path). A
+HEAD on v0.84.0's file and on `runs-latest.jsonl.gz` also gave 404 (Cloudflare, `text/html`).
+Whether it's the sandbox's network or the server, I can't tell from here. The script reported
+each failure, finished the others, released its locks and exited 1. In all I made 18 requests
+to spire-codex.com in this session, at least 6 s apart, plus 2 export pages (2 credits).
+
+**For Phil** (from the repo root; check one tiny file first):
+
+```bash
+python scripts/fetch_builds.py --builds v0.107.1-rc.2     # 827 bytes; saves the manifest too
+python scripts/fetch_builds.py --open                      # 33 files, 8.01 GB -> sts2_builds/<date>/
+python scripts/fetch_builds.py --sealed                    # 14 files, 3.61 GB -> sts2_sealed/<date>/
+```
+
+The `<date>` is the manifest's `generated_at` date. The server regenerates the files daily,
+and a file replaced between the manifest fetch and its download fails its checksum (kept as
+`.bad`). Rerunning picks up where it stopped and skips files that already match.
+
+**`.gitignore`** (the sandbox can't write it): add these lines under `sts2_snapshot/`. The
+downloads themselves are already covered by `*.jsonl.gz`, but `.part`, `.bad` and `.lock`
+files are not.
+
+```
+sts2_builds/
+sts2_sealed/
+```
+
+### Part 2. Parser 1.8.0 [computed]
+
+- **Reproduction.** On the fixture (one page; three pages with repeats), parser 1.8.0 with
+  `--include-sealed` gives every `build_info` value of parser 1.7.0 (taken from git at
+  `c96d62b`) and identical rows in `runs`, `run_players`, `card_offers`, `shop_offers`,
+  `runs_dedup`, `primary_offers` and `offers_with_version`. Five keys are added
+  (`input_format`, `include_sealed`, `sealed_after`, `records_sealed_skipped`,
+  `records_unparseable_build_skipped`). The same holds on 2 export pages fetched 2026-11-30
+  (2,000 records, all on open builds, so no flag needed): 41 of 41 keys, 7 of 7 tables
+  (`primary_offers` 67,513 rows, the count SPIROMETRY.md gives for the first 2 pages in
+  September). Both tests use a stub reference made from the records' own ids, since
+  `reference/raw/` is closed; old and new parser saw the same stub.
+- **Per-build input** on the same 2,000 records, written as one file per build, gives the same
+  counts on 9 of 9 count keys and identical `primary_offers` rows.
+- **Timed part:** about 1.0 s of CPU per 1,000 records on one worker (0.95 s per fetched
+  page). The open files hold 2,402,036 manifest runs. Lines may be more (a co-op run is one
+  line per player; not verified on a file), so about 2,400 to 3,200 parts, 40 to 55 CPU
+  minutes. Spread over the Mac's cores, and with one process decompressing 8 GB, I expect
+  **about 10 to 25 minutes** wall time. Disk: `data/runs/` is 1.0 GB for 2.07 million
+  records, so expect 1.2 to 1.6 GB. **For Phil**, after the open download:
+
+```bash
+python -m spirometry.runs build --builds-dir sts2_builds/2026-11-30 --max-parts 5   # timing: CPU per part
+python -m spirometry.runs build --builds-dir sts2_builds/2026-11-30                 # -> data/runs_v2/
+```
+
+  The same `.spirometry_salt` is needed (part 3 checks the key fingerprint). The build exits
+  1 if any part failed and lists it in `build_info.parts_failed`.
+
+### Part 3. Comparison — not run
+
+`python triage/scripts/u_refresh.py --part 3` once `data/runs_v2/runs.duckdb` exists. It
+writes `u_builds.csv`, `u_windows.csv`, `u_tokens_both.csv` and `u_expectation.csv`, after the
+startup gate (same key; R's ten `n_tokens_both` reproduced on the old tables, which also
+confirms that the open-build colour map changed nothing there).
+
+### `builds.csv`: builds after v0.107.1 (left for Phil)
+
+In the manifest and not in `builds.csv`: v0.111.1, v0.113.0, v0.113.1, v0.114.0 and the rc
+builds v0.109.0-rc.1, v0.113.0-rc.5, -rc.7, -rc.8 (no v0.112.x appears). Wiki pages needed
+under `reference/raw/wiki/` (Slay the Spire 2 patch notes): **V0.111.1**, **V0.113.0**,
+**V0.113.1**, **V0.114.0**, and any **V0.112.x** page if one exists, plus the existing V0.111.0
+page to settle **which build is Major Update 3's stable release** (reports differ between
+v0.111.0 and v0.111.1). `builds.csv` has v0.111.0 as a beta patch of 2026-08-13 (wiki "Beta
+Patch") and nothing that names a stable update-3 build. Rc builds have no wiki page and stay
+out of `builds.csv` (so the parser treats them as unreleased). After caching the pages:
+`python -m spirometry.patch_notes` and the reconcile. Adding a build makes it `released` for
+the parser, so this matters for update 3's own analysis, not for the open refresh.
+
+### Disclosure list [computed]
+
+Scan of 2026-11-30 (`u_refresh.py --part disclose`, 313 files and the `data/runs` tables;
+`u_disclosure.csv` has every column list). Files with rows for a sealed build:
+
+| File | Holds | What, in column names |
+|---|---|---|
+| `data/runs/{runs,run_players,card_offers,shop_offers}` | **outcome** | everything: `win`, `was_abandoned`, `floors_reached`, `killed_by_*`, decks, `picked`, … |
+| `data/runs/runs.duckdb` | views over the above | |
+| `data/audit/runs.parquet`, `data/audit_p949/runs.parquet` | **outcome** | `win`, `floors_reached`, `deck_size`, `n_picks`, `final_hp`, … |
+| `data/audit*/offer_counts.parquet` | **outcome** | counts by `build_id`, `character`, `card_id` with `picked` |
+| `data/audit*/list_counts.parquet` | **outcome** | `n_picked` by build, source, act |
+| `triage/out_final/r_dose_fits.csv` | **outcome** | placebo `beta`, `se`, `z`, `rate_before`, `rate_after` at 3 sealed boundaries |
+| `triage/out_final/r_unit_tau.csv`, `r_posthoc_boundary.csv` | **outcome** | `tau_pp` (+ interval), `robust_sd_z`, `median_se_pp` at the same 3 |
+| `triage/out_final/t_builds.csv` | **outcome** | per build: `share_screens_with_pick*`, `picks_per_offer`, `source_pick_share_*`, offers per run |
+| `data/analysis/audit_runs_per_build.csv` | counts | `records`, `runs`, `primary`, `primary_finished` (from abandonment) per build |
+| `data/analysis/audit_summary.csv` | counts | one row, `thin_primary_0_110_0` |
+| `triage/out_final/r_plan.csv`, `r_units.csv` | counts by character | `runs_old/new`, `runs_*_3w`, `n_offers_before/after` at 5 sealed boundaries |
+| `triage/out_final/t_card_ids.csv`, `t_id_pairs.csv` | counts by card and character | `offers_where_present`, `share_of_character`, … |
+| `triage/out_final/t_null_shares.csv` | counts | null share of each parsed column per build |
+| `triage/out_final/t_rarity_tiers.csv` | label only | `rarity_change_on_file` names a sealed build (from the reference tables, no run data) |
+| `writeup/numbers.csv`, `numbers.json` | counts | the thin-builds line (v0.110.0's primary runs) |
+
+Not in the scan, but they hold sealed records pooled or in prose: SPIROMETRY.md's audit totals
+and "all builds" uploader figures, `results/meta.json`'s play-date range, prose counts in
+SPIROMETRY.md and this file (thin builds v0.109.1 and v0.110.0, `schema_version` by build),
+and notebook outputs (`notebooks/01_data_audit.ipynb` prints per-build tables; not scanned).
+`results/` and `triage/out/` have no table row for a sealed build; the Typst chapters under
+`writeup/` are prose and were not scanned.
+[inferred] Anyone writing update-3 predictions has had access to these. What they could have
+seen: update-3 **beta** pick shares, win rates and the placebo spread at three beta
+boundaries. Nothing from the stable release or from any later beta: the snapshot ends at
+v0.111.0.
+
+### What this does and doesn't settle
+
+- **Settled:**
+  - Builds after v0.107.1 can't enter a shared loader, a fit, a placebo, the export or the
+    triage's shared fit loader without an error, and the run build won't parse them by
+    default. The tests show it at every guarded entry point.
+  - Parser 1.8.0 changes nothing for page input: same data keys, same rows, on the fixture
+    and on 2,000 real records.
+  - The per-build input gives the same rows as pages for the same records.
+  - The disclosure list: what was computed on sealed builds before the seal, by file and
+    column.
+- **Not settled:**
+  - Whether the static files can be downloaded at all (404 from here). If they can't, the
+    fallback is `?version=<build>&limit=1000` paging (1 credit per page, ~3,000 credits for
+    the open builds, days at 120/hour). Those files can't be checked against the manifest's
+    sha256.
+  - Everything in part 3: per-build growth, late uploads, token coverage, and whether the
+    declared expectation holds.
+  - Whether a file's line order is submission order, and lines per manifest run.
+  - Direct SQL in the older triage scripts (`t_around.py`, `n_drift.py`, `q_nudge.py`, …)
+    isn't guarded; only the shared loaders are, as the rule says. A rerun of `r_dose.py`
+    part 1 now stops at its first sealed boundary (it goes through `did._load_offers`).
+  - `i_fake_patch.py --check` with the open-build colour map (Phil's machine); part 3's gate
+    checks the same thing through R's token counts.
+  - `export.play_dates` still pools all builds.
+  - The update-3 stable build (wiki pages).
+
+### Proposal for Phil: rerun the patch 1–2 headline on `data/runs_v2` first? (text only)
+
+Recommendation: **decide by part 3's test (c), and write the rule down before part 3 runs.**
+- **If (c) holds** (weeks 0–3 primary offers grow under 10% in both after blocks): don't rerun
+  before the predictions. The headline is a weeks 0–3 design, and late uploads barely touch
+  it. Predictions are written against the frozen 2,071-page results, and a v2 rerun of the
+  headline (did_h3 and the h3 placebo calibration) is declared now as a robustness check, to
+  run after the predictions are committed and before the seal is lifted.
+- **If (c) fails:** rerun the headline and the h3 calibration on `data/runs_v2` before writing
+  the predictions. The update-3 analysis will be built from per-build files with parser
+  1.8.0, so its baseline should come from the same pipeline. In that case the factors and the
+  numbers module would change, which is outside this task.
+- Either way the rerun touches open builds only: every window is v0.99.1 → v0.103.2 or
+  v0.103.3 → v0.107.1.
+
+### Privacy check, files and runtime
+
+- **Privacy check, clean.** `u_disclosure.csv` (the only table written) holds paths, column
+  names and labels: no value from any file, no count of sealed rows. No column is named like
+  a hash, token, run key, seed or player, and no value looks like a hex hash. `u_refresh.py
+  --part 3` runs the same check on its tables. Tokens appear only as counts
+  (`*_distinct_tokens`, `*_token_share`, `old`/`new` in `u_tokens_both.csv`). Fetched pages
+  and test downloads stayed in the scratchpad; nothing under `sts2_*` remains.
+- **Files to commit:** `src/spirometry/blind.py` (new), `src/spirometry/runs.py`, `did.py`,
+  `wins.py`, `strength.py`, `sensitivity.py`, `export.py`, `meta.py` (docstring),
+  `scripts/fetch_builds.py` (new), `triage/scripts/u_refresh.py` (new),
+  `triage/scripts/common.py`, `triage/scripts/db.py`, `tests/test_blind.py`,
+  `tests/test_fetch_builds.py`, `tests/test_runs_v2.py` (new), `tests/test_runs.py`,
+  `tests/test_did.py`, `tests/test_wins.py`, `tests/test_strength.py`,
+  `tests/test_anticipation.py`, `tests/test_site_figures.py`,
+  `triage/out_final/u_disclosure.csv`, `triage/TRIAGE.md`, `SPIROMETRY.md`, `PLAN.md`,
+  `README.md`, `notes/run_schema.md`. For Phil to add: `.gitignore` (two lines above) and,
+  after his first run, `reference/exports_manifest/2026-11-30.json`.
+- **Runtime:** disclosure scan 26 s; parser comparison on 2 pages about 10 s; `pytest tests`
+  3.2 minutes (335 passed, 4 skipped, 48 failed or errored, all sandbox: 47 read
+  `reference/raw/`, which is closed here, as before this task; 1 is the process-pool test).

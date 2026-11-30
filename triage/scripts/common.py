@@ -13,6 +13,7 @@ import os
 import numpy as np
 import pandas as pd
 
+from spirometry.blind import assert_open
 from spirometry.meta import meta_regression
 
 AN = os.environ.get("TRIAGE_AN", "data/analysis")
@@ -39,6 +40,8 @@ def kind_of(field):
 
 def load_fits(name="h3"):
     d = pd.read_parquet(f"{AN}/did_{name}.parquet")
+    assert_open([d[c] for c in ("before_builds", "after_builds") if c in d.columns],
+                f"did_{name} windows")
     return d.set_index("card_patch_id") if "card_patch_id" in d.columns else d
 
 

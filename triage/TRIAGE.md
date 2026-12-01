@@ -5924,3 +5924,822 @@ Recommendation: **decide by part 3's test (c), and write the rule down before pa
 - **Runtime:** disclosure scan 26 s; parser comparison on 2 pages about 10 s; `pytest tests`
   3.2 minutes (335 passed, 4 skipped, 48 failed or errored, all sandbox: 47 read
   `reference/raw/`, which is closed here, as before this task; 1 is the process-pool test).
+
+---
+
+## V. The beta builds of patches 1 and 2 — EXPLORATORY
+
+**EXPLORATORY.** Proposed by Phil after section U (PLAN step 8, staggered rollout). Every card
+change in patches 1 and 2 went to the beta branch before stable. V estimates each change's
+effect on beta, compares it with the change's stable effect, and asks whether beta effects
+forecast stable ones. Nothing in this section changes the factors, the numbers module, the
+guide, `results/` or any headline result. Script: `triage/scripts/v_beta.py` (parts via
+`--part`); tables in `triage/out_final/v_*.csv`. Inputs: the current tables
+(`data/runs/runs.duckdb`, parser 1.7.0, read-only, through the guarded loaders), the saved
+weeks 0–3 fits (`did_h3.parquet`) and placebos (`placebo_h3.parquet`), R part 1's fits and τ,
+and the reference tables. Update-3 builds stay sealed: every build group used is open, and
+R's tables are filtered to open boundaries before anything else is read from them. Colors
+are derived from open builds (db.py); `reference/raw/` stays closed. No figures.
+
+**Gate before anything else [computed].** `i_fake_patch.py --check` (still owed from section
+U, which made the derived colors open-builds-only) reproduces five saved did_h3 fits, one per
+character, to the last printed digit (β to 10 decimals, n_offers exactly; SE differs by at
+most 1e-10). So the loader used below is the one the saved fits used.
+
+### Part 0. Inventory and counts [computed]
+
+Counts only: no pick rate, no fit. Written before the rules below, which use them. Tables:
+`v_inventory.csv` (one row per tweak), `v_counts.csv` (runs, offers and treated offers per
+block for each design a tweak has), `v_ascension.csv` (offers by ascension level per window
+and block), `v_power.csv` (back-of-envelope SEs and R's τ).
+
+**Definitions used for the counts (mine).**
+- Build groups and blocks are R part 1's: a hotfix released ≤ 3 days after the build before
+  it on its branch is merged into it (v0.99.0-beta + v0.99.0, v0.105.0 + v0.105.1, v0.106.0 +
+  v0.106.1). A block is a group's offers started in its first 21 days. Only open groups are
+  used, so nothing after v0.107.1 is read.
+- **First appearance** is `beta_exposure.csv`'s first beta build. **Beta-only before block:**
+  the beta group just before the first-appearance group, if (i) its version sorts after the
+  stable build that was current when the first-appearance build came out (by
+  `blind.version_key`); (ii) the card's events are the same across it; (iii) those events
+  equal the card's events on the stable before block (so its value there is the old stable
+  value); and (iv) the first-appearance build differs from it only by the tweak's own
+  events. I use version order in (i), not dates. v0.99.0 (12 March) is older than stable
+  v0.99.1 (17 March), and v0.103.1 is older than v0.103.2. But v0.106.x is newer than
+  stable v0.103.3 (29 May), even though it came out a week earlier: v0.103.3 changed no card
+  (R: dose 0 everywhere) and the beta line did not restart from it.
+- **Labels:** "beta window" if a beta-only before block exists, "cross-branch only"
+  otherwise, "revised" when the beta value changed before stable (the window type of a
+  revised tweak's first appearance is kept in `window`).
+- **Cross-branch design:** before = the stable group current when the first-appearance build
+  came out, in its first 21 days (as R part 1's blocks); after = the first-appearance block.
+- **Revision design:** before = the beta group before the revision, after = the revision's
+  group; dose = the revision step.
+- **Stable comparison:** the stable window's before build (all of it) and the after build's
+  weeks 0–3, as did_h3.
+- Offers and treated offers count offers with a known ascension (what a fit can use), and
+  upgraded offers only for upgrade-only tweaks. Runs = distinct runs of the character.
+
+**a. Inventory.** 43 tweaks: 18 "beta window", 22 "cross-branch only", 3 "revised".
+- **Patch 1 (26):** 19 first appeared on v0.100.0, the first beta after v0.99.1, so
+  they are cross-branch only. That includes the revised Parry (6 → 8 on v0.100.0, 8 → 10 on
+  v0.101.0) and Untouchable (9 → 7, then 7 → 6 on v0.102.0). Five have a beta window:
+  Glitterstream, Refine Blade and Serpent Form (v0.100.0 → v0.101.0), Leading Strike
+  (v0.101.0 → v0.102.0), and Memento Mori (v0.102.0 → v0.103.0).
+- **Patch 2 (17):** Reflect (revised, 17 → 16 on v0.104.0, 16 → 15 on v0.107.0) and Untouchable
+  v0.107.1 first appeared on v0.104.0, the first beta after v0.103.2: cross-branch only. The
+  other 15 have a beta window:
+  - Bulwark, Crescent Spear, Hyperbeam, Patter, Royalties and Uproar (v0.104.0 → v0.105.0);
+  - Death March, Debilitate, Furnace, Pounce, Synthesis and Unrelenting (v0.105.0 → v0.106.0);
+  - Juggernaut, Sic 'Em and The Scythe (v0.106.0 → v0.107.0).
+- For every non-revised tweak the beta step equals the stable change, so the dose ratio is 1.
+  For the revised three the first beta step is 0.57 (Parry), 0.62 (Untouchable) and 0.48
+  (Reflect) of the stable ln change. No tweak has another event on its card between first
+  appearance and stable.
+- Under the literal reading of "after the previous stable release" by date, Juggernaut,
+  Sic 'Em and The Scythe would be cross-branch only. Part 3 reports a variant without them.
+
+**b. Counts per beta window** (runs of the character and treated offers per 21-day block;
+envelope SE from d; R part 1's τ for the character × boundary unit and for the boundary
+pooled, blank where R dropped the boundary under its 3,000-run rule).
+
+| Tweak (patch) | Design | Blocks | Runs before / after | Treated offers before / after | Envelope SE, pp | Stable SE (did_h3), pp | R τ unit / boundary, pp |
+|---|---|---|---|---|---|---|---|
+| Glitterstream (first) | beta | v0.100.0 → v0.101.0 | 1,634 / 2,662 | 1,857 / 3,169 | 1.00 | 0.39 | |
+| Refine Blade (first) | beta | v0.100.0 → v0.101.0 | 1,634 / 2,662 | 1,796 / 3,176 | 1.10 | 0.45 | |
+| Serpent Form (first) | beta | v0.100.0 → v0.101.0 | 1,590 / 2,080 | 4 / 12 (upgraded) | 28.30 | 6.99 | |
+| Leading Strike (first) | beta | v0.101.0 → v0.102.0 | 2,080 / 2,689 | 2,361 / 2,971 | 1.06 | 0.46 | |
+| Memento Mori (first) | beta | v0.102.0 → v0.103.0 | 2,689 / 2,666 | 1,108 / 1,029 | 1.49 | 0.54 | |
+| Parry (first) | revision | v0.100.0 → v0.101.0 | 1,634 / 2,662 | 648 / 1,177 | 1.65 | 0.74 | |
+| Untouchable (first) | revision | v0.101.0 → v0.102.0 | 2,080 / 2,689 | 2,360 / 3,005 | 1.27 | 0.47 | |
+| Bulwark (second) | beta | v0.104.0 → v0.105.0 | 5,561 / 6,648 | 2,327 / 2,772 | 1.41 | 1.07 | 1.11 / 1.36 |
+| Crescent Spear (second) | beta | v0.104.0 → v0.105.0 | 5,561 / 6,648 | 6,255 / 7,514 | 0.68 | 0.58 | 1.11 / 1.36 |
+| Hyperbeam (second) | beta | v0.104.0 → v0.105.0 | 4,566 / 6,948 | 840 / 1,250 | 1.39 | 0.86 | 1.12 / 1.36 |
+| Patter (second) | beta | v0.104.0 → v0.105.0 | 5,561 / 6,648 | 5,954 / 7,166 | 0.77 | 0.66 | 1.11 / 1.36 |
+| Royalties (second) | beta | v0.104.0 → v0.105.0 | 5,561 / 6,648 | 15 / 35 (upgraded) | 11.76 | 7.28 | 1.11 / 1.36 |
+| Uproar (second) | beta | v0.104.0 → v0.105.0 | 4,566 / 6,948 | 5,201 / 7,861 | 0.50 | 0.41 | 1.12 / 1.36 |
+| Death March (second) | beta | v0.105.0 → v0.106.0 | 5,844 / 6,706 | 2,278 / 2,469 | 0.94 | 0.66 | 0.72 / 1.18 |
+| Debilitate (second) | beta | v0.105.0 → v0.106.0 | 5,844 / 6,706 | 2,250 / 2,383 | 1.29 | 0.87 | 0.72 / 1.18 |
+| Furnace (second) | beta | v0.105.0 → v0.106.0 | 6,648 / 7,087 | 2,776 / 2,883 | 1.28 | 1.04 | 1.05 / 1.18 |
+| Pounce (second) | beta | v0.105.0 → v0.106.0 | 6,592 / 8,081 | 2,634 / 3,121 | 0.95 | 0.64 | 1.79 / 1.18 |
+| Synthesis (second) | beta | v0.105.0 → v0.106.0 | 6,948 / 8,365 | 2,786 / 3,091 | 0.87 | 0.65 | 1.62 / 1.18 |
+| Unrelenting (second) | beta | v0.105.0 → v0.106.0 | 7,543 / 9,431 | 2,872 / 3,410 | 1.06 | 0.76 | 0.57 / 1.18 |
+| Juggernaut (second) | beta | v0.106.0 → v0.107.0 | 9,431 / 9,081 | 1,466 / 1,485 | 1.63 | 1.11 | 0.73 / 1.42 |
+| Sic 'Em (second) | beta | v0.106.0 → v0.107.0 | 6,706 / 7,118 | 2,477 / 2,559 | 1.21 | 0.90 | 2.00 / 1.42 |
+| The Scythe (second) | beta | v0.106.0 → v0.107.0 | 6,706 / 7,118 | 1,120 / 1,154 | 1.88 | 1.26 | 2.00 / 1.42 |
+| Reflect (second) | revision | v0.106.0 → v0.107.0 | 7,087 / 7,364 | 2,737 / 2,801 | 1.34 | 1.01 | 0.46 / 1.42 |
+
+The run counts differ between tweaks of one boundary because the runs are counted for each
+tweak's own character. The cross-branch blocks are in `v_counts.csv`. The v0.100.0 block
+has 1,400–1,650 runs per character, against 15,000–18,000 in v0.99.1's first three weeks, so
+the patch-1 cross-branch SEs are 0.6–3.1 pp.
+
+**c. Offer share by ascension.** Both stable windows pooled, every character's primary offers
+(before block whole, after block weeks 0–3): A0 20.4%, A1 11.0%, A2 8.6%, A3 7.4%, A4 6.4%,
+A5 6.5%, A6 5.4%, A7 5.1%, A8 5.1%, A9 7.2%, A10 17.0%.
+
+| Scope | Block | A0–1 | A2–6 | A7–10 |
+|---|---|---|---|---|
+| Stable first, v0.99.1 → v0.103.2 | before / after | 39.2% / 26.4% | 37.4% / 35.2% | 23.4% / 38.4% |
+| Stable second, v0.103.3 → v0.107.1 | before / after | 33.5% / 26.0% | 35.9% / 29.6% | 30.6% / 44.4% |
+| Beta v0.100.0 → v0.103.0 (three boundaries) | each block | 12–17% | 31–37% | 47–57% |
+| Beta v0.104.0 → v0.107.0 (three boundaries) | each block | 9–13% | 21–24% | 66–68% |
+
+Two things to note [computed]. First, beta players play high ascensions: two thirds of
+patch-2 beta offers are at A7–10, against a third on stable. Second, at both stable releases
+the offers shift toward high ascension in the after block.
+
+**d. Back-of-envelope SEs.** sqrt(p (1 − p) (1/n_before + 1/n_after)) in pp, which is the
+prompt's sqrt(2 p (1 − p) / n) when both blocks hold n treated offers. p is the card's stable
+before-block pick rate (on file for all 43). Patch-2 beta windows: 0.50–1.88 pp, 1.2–1.6
+times the same formula on the stable weeks 0–3 counts. Patch-1 beta windows: 1.00–1.49 pp,
+about 2.8 times. Serpent Form (28 pp) and Royalties (12 pp) are upgrade-only cards with 4–35
+upgraded offers per block. R part 1's τ for the patch-2 beta boundaries is 1.18–1.42 pp
+pooled, and 0.46–2.00 pp per character × boundary. R has no τ for the patch-1 beta
+boundaries: every character there fails its 3,000-run rule.
+
+### Rules and what each outcome means, written after Part 0 and before any fit
+
+Written 2026-11-30, after part 0's counts and before any fit, pick rate or effect of this
+section was computed. What I had looked at beyond part 0: sections C, Q, R, S and U and their
+tables; R part 1's per-unit and per-boundary τ (which are placebo spreads, not treated
+effects); the saved stable estimates exist in `did_h3.parquet`, and I had not tabulated or
+plotted them against anything beta. Rules marked **(Phil)** are as given; **(mine)** marks
+what the prompt left open. Nothing below is re-tuned after a result is seen.
+
+**Shared (mine).**
+- Effects in pp (β × 100), signed as estimated (pick-rate change of the treated card relative
+  to its controls).
+- **Calibrated SEs:** multiplicative = SE × factor, additive = √(SE² + τ²).
+  - Stable estimates: the weeks 0–3 factors (4.10 / 2.67) and Q's τ (3.35 / 2.44 pp).
+  - Beta estimates: the window's own placebos. A factor below 1 is set to 1, since honest
+    errors give 1 and a value below it from 20 pairs is noise.
+  - A window with fewer than 10 usable placebo pairs falls back to its boundary's pooled
+    figures.
+  - The multiplicative SE is primary wherever a decision is made (it is the declared
+    headline calibration, section S); the additive one is reported beside it.
+- τ by maximum likelihood (`q_nudge.mle`); robust sd = 1.4826 × MAD; intervals from 2,000
+  resamples, seed 20261111.
+
+**Feasibility thresholds, from part 0 (mine).** A "beta window" tweak is kept for parts 2–3
+if:
+- **T1:** both blocks hold at least 51 treated offers, the placebo min_offers rule (set by
+  the least-offered stable tweak). This drops Serpent Form (4 / 12) and Royalties (15 / 35).
+- **T2:** its envelope SE is ≤ 2.0 pp. R's beta τ is 1.0–1.75 pp and the median patch-2
+  stable |β| is 1.7 pp, so a window whose sampling error alone is above 2 pp cannot inform
+  either. All 16 left pass (largest: The Scythe, 1.88).
+- **Kept: 16.** Patch 1: Glitterstream, Refine Blade, Leading Strike, Memento Mori. Patch 2:
+  Bulwark, Crescent Spear, Hyperbeam, Patter, Uproar, Death March, Debilitate, Furnace,
+  Pounce, Synthesis, Unrelenting, Juggernaut, Sic 'Em, The Scythe.
+- **R's 3,000-run rule is not a drop rule here (mine).** It would remove all four patch-1
+  windows (1,634–2,689 runs per block), and patch 1 is where stable effects are large (median
+  |β| 4.7 pp), so it is the patch that can best tell whether beta effects carry over. Instead,
+  the three patch-1 beta units get their own placebo fits, and part 3 also reports every test
+  without them ("R's run rule" variant).
+- The three revision windows pass T1 and T2 (648–3,005 offers, 1.27–1.65 pp). They are fit for
+  part 3c only.
+
+#### Part 1. Ascension heterogeneity on the stable fits (weeks 0–3)
+
+- **Bands (fixed from part 0c, mine):** A0–1, A2–6, A7–10. These are the contiguous split
+  closest to thirds of the pooled stable offers (31.4 / 34.3 / 34.3%). The same bands are used
+  in both patches.
+- **Model (Phil, plus mine):** each of the 43 tweaks refit on its did_h3 data and options (weeks
+  0–3, all offers or upgraded offers as its main fit, controls and fixed effects as did_h3),
+  with treat_post replaced by treat_post × band (three coefficients).
+  - Mine: card_id^band and block^band are added, the lower-order terms of the interaction.
+    Without them a treated card that is simply more popular at high ascension than its
+    controls would show a "band effect" with no change at all, and the after block's shift
+    toward high ascension (part 0c) would leak into it. With them, each band's coefficient is
+    a DiD within that band. Ascension stays a fixed effect (one per level), as do act and
+    the group terms.
+- **Per tweak:** the three band effects with clustered SEs, and the band difference (A7–10
+  minus A0–1) with its clustered SE from the fit's covariance.
+- **Placebos (Phil):** the same model on the 463 placebo pairs (each pair fit once, with its
+  first tweak's window, as R parts 2 and 3).
+  - Calibration per patch: the robust sd of the band-difference z (the multiplicative factor
+    for differences) and τ of the band differences (additive).
+  - Per band: the robust sd of each band's z, for the band effects.
+- **Pooled band difference per patch (Phil, plus mine):** inverse-variance weighted, with the
+  calibrated SEs (multiplicative primary, additive beside it).
+  - Mine: each tweak's difference is signed by the direction of its change
+    (sign of direction × ln ratio; direction alone for upgrade-only cards without a ln
+    ratio). Positive then means "high-ascension players respond more in the direction of the
+    change". The unsigned pooled difference is reported beside it.
+- **Outcome (mine):** a patch's signed pooled difference with a calibrated |z| > 2 means "the
+  effect differs by ascension band in that patch", in the direction of its sign. |z| ≤ 2
+  means not shown. The first patch's A2–6 band holds A6, which changed at v0.103.2 (Gloom →
+  Inflation), so its band effects there are not like for like. A6 is in the mid band only,
+  so the declared difference (high minus low) does not contain it.
+- **Why it matters for parts 2–3 (mine, stated now):** beta offers are two-thirds A7–10. If
+  stable effects are larger or smaller at high ascension, a beta-vs-stable slope differs from
+  1 partly through population, before any dilution or anticipation. So part 3 also reports
+  stable effects reweighted to the beta band mix, using the band effects from part 1, as a
+  descriptive variant.
+
+#### Part 2. Beta effects of the repeated changes
+
+- **Model (Phil):** the stable fit's DiD (`placebo_fit`'s model, `did._subset` and
+  `did._fixed_effects`, clustering by run). Data: the character's offers in the 21-day
+  before and after blocks. Controls: the character's cards unchanged across the boundary
+  (`window_changes` on the two groups' builds). All offers, as the 16 kept tweaks' stable
+  fits.
+- **Calibration (Phil, plus mine):** up to 20 unchanged cards of the character, in
+  `q_nudge.card_order`, eligible with ≥ 51 offers in each block. The real treated card is
+  out of the data, as in `placebo_fit`. This gives the window's own robust sd and τ, reported
+  next to R part 1's boundary τ.
+  - Mine: for an all-offers fit this is exactly R part 1's unit (same blocks, same excluded
+    cards, same card order, same eligibility). For the patch-2 units, R's saved fits are
+    reused rather than redone, as the prompt says, after two of them are refit and must match
+    to the printed digit (the gate).
+  - The patch-1 beta units, which R dropped, get new fits: regent v0.100.0 → v0.101.0, silent
+    v0.101.0 → v0.102.0 and silent v0.102.0 → v0.103.0.
+- **Cross-branch (Phil):** the 22 cross-branch tweaks and the 3 revised ones at first
+  appearance, before = the stable group current then (first 21 days), after = the first beta
+  block. Labelled CROSS-BRANCH: population and card change are mixed. Descriptive only, never
+  in part 3's tests.
+  - Mine: their units get the same placebo fits (20 cards each; upgraded offers for
+    Untouchable v0.107.1, the one upgrade-only cross-branch tweak). That way the cross-branch
+    shake is measured on unchanged cards too, as a description of what a branch switch does.
+- **Revision windows (mine):** Parry, Untouchable v0.103.2 and Reflect at their revision
+  boundary, dose = the revision step. Same design and calibration, for part 3c only.
+- **Reported per tweak:** beta β (pp), clustered SE, calibrated SEs (multiplicative and
+  additive), the window's own robust sd and τ, R's boundary τ, the beta dose (beta value), and
+  the stable weeks 0–3 estimate beside it.
+
+#### Part 3. Beta against stable
+
+Uses the 16 kept tweaks (14 without the patch-1 four under the run-rule variant). Stable =
+did_h3 β in pp with calibrated SEs. Beta = part 2's estimate with its window's calibrated
+SEs.
+
+- **a. Agreement.**
+  - **(i) Sign agreement (Phil):** among tweaks where both calibrated |z| > 2, the number
+    with the same sign, against what chance gives (one-sided binomial, p = 0.5; mine).
+  - **(ii) Slope (Phil, plus mine):** stable β on beta β with errors in both (York / Deming
+    weighted by both calibrated SEs). Mine: with an intercept, primary; through the origin,
+    secondary. Per patch and pooled, with a 95% interval from resampling tweaks.
+  - **Reading (Phil):** slope near 1 = the same effect in both; slope < 1 = smaller on stable
+    (dilution, anticipation or population; part 3 alone doesn't say which).
+  - **Operational version (mine):** interval holds 1 and excludes 0 = "same effect,
+    consistent". Interval entirely below 1 and above 0 = "smaller on stable". Interval
+    entirely above 1 = "larger on stable". Interval holds 0 and 1 = "not informative".
+    Interval entirely ≤ 0 = "no positive relation".
+  - Patch 1 has four points, so its own slope is reported but not read. The pooled slope and
+    patch 2's are the ones read.
+- **b. Forecast, as it would have been made (Phil).** Predict each tweak's stable weeks 0–3
+  effect from its beta effect alone.
+  - Prediction intervals combine both calibrated errors: β_beta ± z √(SE_beta,cal² +
+    SE_stable,cal²).
+  - Coverage of the 80% and 95% intervals is counted, against nominal with a binomial
+    interval.
+  - **Dose-ratio variant:** β_beta × (stable ln / beta ln). It equals the plain forecast for
+    every kept tweak, since none is revised. It is shown for the revised three on their
+    cross-branch estimates, descriptive (mine).
+  - **Naive forecast (Phil, plus mine):** the patch's dose-response line, refit leaving the
+    tweak out, on the patch's other line tweaks (`common.on_line`: not mixed, not
+    upgrade-only). It uses the calibrated weights (meta-regression with SE × factor) and is
+    evaluated at the tweak's dose, intercept included (mine: the fitted line, as the patch's
+    line is drawn). Its log-odds prediction is converted to pp with the card's stable
+    before-block rate.
+  - Tweaks off the line (Leading Strike, mixed) have no naive forecast. The MAE comparison is
+    over tweaks that have both.
+  - **Score (mine):** MAE(beta) against MAE(naive), with a paired resampling interval of the
+    difference. Interval below 0 = "beta forecasts better than the dose line", above 0 =
+    "worse", holding 0 = "no better or worse".
+  - Coverage reading: coverage inside the binomial 95% range of nominal = "intervals honest";
+    below = "overconfident even with both calibrations".
+- **c. Revised tweaks (Phil): descriptive.** For Parry, Untouchable v0.103.2 and Reflect: the
+  stable effect against (i) the cross-branch first-step effect × (stable dose / first-step
+  dose), (ii) the same unscaled, and (iii) the revision-step effect. Which the stable
+  effect is closer to, in calibrated z.
+- **Variants reported beside, not instead (mine):**
+  - without the patch-1 four (R's run rule);
+  - without Juggernaut, Sic 'Em and The Scythe (the date reading of "after the previous
+    stable release");
+  - additive calibration throughout;
+  - stable effects reweighted to the beta band mix (from part 1).
+
+**Not in this task** (needs the refreshed data with tokens): splitting stable effects into beta
+veterans and main-only players, and same-player beta-vs-stable comparisons. What part 0
+suggests they need is listed at the end of the section.
+
+**Runtime and resuming (mine).** Ten fits are timed before each long part and the estimate is
+written below. A part estimated over 2 h gets a thinner design proposed here and is not run.
+Fits are appended as each window finishes, and the script skips what is saved.
+
+### Results
+
+Everything below in section V was computed after the rules above were written.
+
+### Answer
+
+**Beta effects are real and larger than stable effects, and they forecast stable worse than
+the dose line does.**
+- **Slope:** across the 18 kept tweaks, the stable effect is about 0.58 times the beta effect (errors-in-both slope 0.58 [0.13, 0.97],
+  "smaller on stable").
+  - [post hoc, PR #10 review] The pooled 0.58 is carried by the four patch-1 windows, which
+    hold the largest beta effects and fall below R's 3,000-run rule. Patch 2 alone gives
+    0.17 [−0.24, 1.12], not informative. Patch 1's −3.4 pp offset rests on n = 4; see
+    "Review of PR #10" below.
+- **By patch:** patch 1's four beta windows give a slope near 1 with a downward shift, and
+  patch 2's fourteen are not informative on their own. In patch 2, beta moved five of
+  fourteen changed cards clearly (calibrated |z| > 2) where stable moved two.
+  - [post hoc, PR #10 review] Beta windows have a lower noise floor (within-beta τ 0.2–2.0 pp
+    against 2.44–3.35 on stable; median calibrated SE 1.5 against 2.0 pp), so clear counts
+    across branches mix effect size with noise. The slope, which carries both branches'
+    errors, is the like-for-like comparison. Judged against the stable SEs, beta's effects
+    would still be clear for 6 of 14 (multiplicative) or 3 of 14 (additive) in patch 2.
+- **Population:** part of the gap is who plays beta. Patch 1's stable effects are larger at
+  high ascension (pooled band difference +2.4 pp, z 5.1). Beta offers are two-thirds A7–10.
+  [post hoc, PR #10 review] That z is calibrated by the band-difference placebos (463 pairs:
+  factor 1.73, τ 3.35 pp for patch 1). The additive version is +2.3 pp, z 3.1.
+  Reweighted to beta's ascension mix, the stable effects give a slope of 0.81 [0.41, 1.24],
+  consistent with the same effect.
+- **Forecast:** beta alone forecasts the stable weeks 0–3 effects worse than the patch's
+  leave-one-out dose line (MAE 3.6 against 2.3 pp, difference +1.3 [+0.3, +2.3]). The 95%
+  prediction intervals cover 16 of 18, which is honest. The 80% intervals cover 9 of 18 with
+  the multiplicative errors, so those are overconfident.
+  - [post hoc, PR #10 review] That dose line uses the same release's stable effects (leave
+    one out within the patch), so it is a **same-release benchmark**, not a pre-release
+    forecast. Against the two pre-release forecasts added after the review, beta is no
+    worse. On patch 2 (14 tweaks), MAE is 3.60 for raw beta, 3.35 for the beta dose line
+    (slope) and 4.21 for patch 1's stable slope; neither difference from raw beta is clear.
+    The same-release benchmark is 2.22. See "Review of PR #10" below.
+- **Shake:** a branch switch shakes unchanged cards by 3.5–5.3 pp (cross-branch placebo τ).
+  The same card changes arriving within beta shake them by 0.2–2.0 pp (corrected after the
+  review from "0.2–1.8"; see "Review of PR #10").
+- [inferred] So V adds to R: the card changes do move the changed cards on beta, by at
+  least as much as on stable. But they do not make the release shake. The shake goes with
+  the release and with who is playing.
+
+### Declared outcomes [computed]
+
+| Test | Result | Outcome under the rule |
+|---|---|---|
+| 1. Band difference, first patch (signed, multiplicative) | +2.36 pp ± 0.46, z 5.15 (additive: +2.32 ± 0.74, z 3.13) | **Differs by band**: high-ascension players respond more in the direction of the change |
+| 1. Band difference, second patch | +1.17 pp ± 0.69, z 1.70 (additive z 1.26) | **Not shown** |
+| 3a(i). Sign agreement, both calibrated \|z\| > 2 | 4 of 4 (multiplicative), one-sided p 0.06; 1 of 1 (additive) | Agree, but four cases |
+| 3a(ii). Slope, pooled, with intercept (multiplicative) | 0.58 [0.13, 0.97] | **Smaller on stable** |
+| 3a(ii). Slope, second patch | 0.17 [−0.24, 1.12] | **Not informative** |
+| 3a(ii). Slope, first patch (4 points; not read, as declared) | 0.97 [0.77, 1.17], intercept −3.4 pp | (same effect, consistent) |
+| 3b. 95% coverage, pooled | 16 of 18 (range 15–18) both calibrations | **Intervals honest** |
+| 3b. 80% coverage, pooled | 9 of 18 multiplicative (range 11–17); 14 of 18 additive | **Overconfident** (multiplicative); honest (additive) |
+| 3b. MAE, beta against the naive dose line | 3.60 against 2.34 pp, difference +1.26 [+0.25, +2.34], 17 tweaks | **Beta worse** |
+
+### Checks and changes after the rules [computed]
+
+- **Gates.**
+  - `i_fake_patch.py --check` reproduces five did_h3 fits exactly.
+  - Part 2's `--gate` refits two of R's saved placebo fits (regent, v0.104.0 → v0.105.0):
+    β equal to 10 decimals, SE within 1e-10. R's 20 cards are exactly part 2's eligible list.
+    So the ten patch-2 beta and revision units reuse R's fits, as the rules said.
+- **Timing before each run.**
+  - Part 1: 5.1 s per fit, about 43 minutes for 506 fits; it took 29 minutes (peak 5.5 GB).
+  - Part 2: 1.4 s per placebo fit plus about 27 s per unit, 11 new units. The fits were not
+    timed exactly: the run stopped at the table step on a type error in a label column, which
+    I fixed. Tables were then rebuilt from the saved fits with `--analyze` (20 s).
+  - Part 0: 74 s. Part 3: about 2 minutes (resampling).
+- **Fits.** Part 1: 43 real and 463 placebo, none failed. Part 2: 44 real fits (16 beta
+  window, 25 cross-branch, 3 revision) and 420 placebo rows (220 new, 200 reused from R),
+  none failed. Every unit had 20 placebo pairs, so no unit fell back to its boundary.
+- **Counting slips in part 0a and the rules, corrected here; no choice changes.**
+  - Part 0a's first sentence says 18 beta window, 22 cross-branch only, 3 revised. Its
+    "Patch 1" bullet says 19 tweaks first appeared on v0.100.0.
+  - The inventory (`v_inventory.csv`) has **20 beta window** (patch 1: 5, patch 2: 15),
+    **20 cross-branch only** (patch 1: 19, patch 2: Untouchable v0.107.1) and **3 revised**.
+  - Patch 1 has 21 tweaks first on v0.100.0: the 19 cross-branch only, plus Parry and
+    Untouchable.
+  - The rules then say "Kept: 16", but they list 4 + 14 = **18** names. T1 drops 2 of the 20
+    beta windows, so 18 is the right count.
+  - Part 3's "16 kept tweaks (14 without the patch-1 four)" should read 18 (14).
+  - Every name list was right and every table uses those 18. I found the slips while writing
+    up, after the results; nothing was re-chosen.
+- **York fit.** A bootstrap resample broke the bracketing search for the slope. It was
+  replaced by a grid over [−10, 10] and a bounded search beside the grid's best, before any
+  slope was read. A known-answer check (simulated true slope 0.6, errors in both) gives
+  0.605, where OLS gives 0.47.
+- **Additions after the rules:**
+  - part 3c's table (`v_revised.csv`), coded after parts 1–2 ran but as declared;
+  - the privacy check now ignores numbers (it first flagged long decimals as hex).
+- Tests: `pytest tests` gives 335 passed and 4 skipped. The other 48 (28 failed, 20 errors)
+  are all `PermissionError` from the sandbox: 47 reads of `reference/raw/` and the
+  process-pool test, the same 48 as after section U. No file under `src/` or `tests/` was
+  changed in this section.
+- Git was not attempted, as instructed.
+
+### Part 1. Ascension bands on the stable fits [computed]
+
+Tables: `v_band_fits.csv` (506 fits), `v_band_effects.csv` (43 tweaks: band effects, clustered
+and calibrated SEs, band differences), `v_band_placebo.csv`, `v_band_pooled.csv`.
+
+**Placebo calibration of the band difference** (463 pairs; A7–10 minus A0–1):
+
+| Patch | Pairs | Robust sd of z [95%] | τ, pp [95%] | Median SE, pp | Robust sd z by band: A0–1 / A2–6 / A7–10 |
+|---|---|---|---|---|---|
+| First | 217 | 1.73 [1.52, 2.00] | 3.35 [2.79, 3.90] | 2.08 | 1.62 / 1.92 / 3.17 |
+| Second | 246 | 1.46 [1.27, 1.79] | 2.72 [2.12, 3.34] | 2.34 | 1.34 / 1.62 / 1.98 |
+
+The difference between bands is far better calibrated than a level effect (1.73 and 1.46
+against the main factors 4.10 and 2.67): much of the release shake is shared across a card's
+bands and cancels. The high band carries the most excess in both patches.
+
+**Pooled band difference** (inverse-variance weighted, signed by the change's direction):
+
+| Patch | Tweaks | Multiplicative: pp ± SE (z) | Additive: pp ± SE (z) | Unsigned (multiplicative) |
+|---|---|---|---|---|
+| First | 26 | **+2.36 ± 0.46 (5.15)** | +2.32 ± 0.74 (3.13) | +0.03 (0.07) |
+| Second | 17 | +1.17 ± 0.69 (1.70) | +1.09 ± 0.87 (1.26) | +1.27 (1.84) |
+
+Signed by direction, the median band effect rises with ascension in both patches: first
+2.4 / 3.9 / 5.3 pp (A0–1 / A2–6 / A7–10), second 0.3 / 1.5 / 2.2 pp. First patch: 18 of 26
+tweaks lean toward a larger response at high ascension, 8 clearly (calibrated z > 2), 2
+clearly the other way. Second: 14 of 17 lean that way, none clearly.
+
+Reading. [inferred]
+- **First patch: differs by band.** High-ascension players respond more to the change, in its
+  direction, by about 2.4 pp more than A0–1 players. The unsigned pooled difference is about
+  0. That is what direction-signed heterogeneity looks like: buffs gain more and nerfs lose
+  more at high ascension.
+- **Second patch: not shown.** It leans the same way (+1.2 pp, 14 of 17 tweaks), with
+  smaller effects to differ.
+- The first patch's A2–6 band holds A6, which changed at v0.103.2 (Gloom → Inflation). The
+  declared difference leaves it out.
+
+### Part 2. Beta effects of the repeated changes [computed]
+
+Tables: `v_beta_fits.csv` (real and placebo fits), `v_beta_estimates.csv` (one row per tweak
+and design, with calibrated SEs and the stable estimate beside it), `v_beta_placebo_units.csv`,
+`v_beta_placebo_boundaries.csv`.
+
+**Placebo shake per design** (τ, pp, units pooled with a μ per unit):
+
+| Design | Boundary | Units | Robust sd z | τ [95%] | R's boundary τ |
+|---|---|---|---|---|---|
+| beta | v0.100.0 → v0.101.0 (regent) | 1 | 1.16 | 0.22 [0.00, 1.79] | — (R dropped it) |
+| beta | v0.101.0 → v0.102.0 (silent) | 1 | 1.28 | 1.20 [0.00, 2.30] | — |
+| beta | v0.102.0 → v0.103.0 (silent) | 1 | 1.60 | 1.18 [0.00, 2.06] | — |
+| beta | v0.104.0 → v0.105.0 | 2 | 1.42 | 1.11 [0.39, 1.55] | 1.36 |
+| beta | v0.105.0 → v0.106.0 | 5 | 1.47 | 1.18 [0.70, 1.52] | 1.18 |
+| beta | v0.106.0 → v0.107.0 | 2 | 1.52 | 1.40 [0.55, 1.88] | 1.42 |
+| **cross-branch** | **v0.99.1 → v0.100.0** | 4 | **2.80** | **4.73 [3.68, 5.44]** | — |
+| **cross-branch** | **v0.103.2 → v0.104.0 (regent)** | 1 | **3.79** | **3.47 [2.05, 4.55]** | — |
+| cross-branch | v0.103.2 → v0.104.0 (silent, upgraded) | 1 | 3.16 | 4.35 [2.42, 5.97] | — |
+
+**Beta-window estimates** (pp; calibrated SE multiplicative, from the window's own placebos;
+stable = did_h3 weeks 0–3 with its multiplicative SE):
+
+| Tweak | Boundary | Beta β ± SE (cal.) | Stable β ± SE (cal.) |
+|---|---|---|---|
+| Glitterstream (4 → 5) | v0.100.0 → v0.101.0 | +6.38 ± 1.28 | +3.57 ± 1.62 |
+| Refine Blade (6 → 9) | v0.100.0 → v0.101.0 | +8.05 ± 1.21 | +4.56 ± 1.85 |
+| Leading Strike (7 → 3) | v0.101.0 → v0.102.0 | +13.62 ± 1.49 | +9.11 ± 1.88 |
+| Memento Mori (8 → 9) | v0.102.0 → v0.103.0 | +0.46 ± 2.20 | −3.95 ± 2.22 |
+| Bulwark (13 → 12) | v0.104.0 → v0.105.0 | −0.81 ± 2.49 | +2.37 ± 2.86 |
+| Crescent Spear (6 → 8) | v0.104.0 → v0.105.0 | +1.20 ± 1.09 | −0.40 ± 1.54 |
+| Hyperbeam (26 → 28) | v0.104.0 → v0.105.0 | +1.92 ± 1.59 | −0.28 ± 2.31 |
+| Patter (9 → 8) | v0.104.0 → v0.105.0 | −0.42 ± 1.31 | −3.50 ± 1.77 |
+| Uproar (5 → 6) | v0.104.0 → v0.105.0 | +1.23 ± 0.88 | +2.25 ± 1.10 |
+| Death March (3 → 4) | v0.105.0 → v0.106.0 | +3.10 ± 1.08 | +1.06 ± 1.77 |
+| Debilitate (3 → 2) | v0.105.0 → v0.106.0 | −6.28 ± 1.63 | +1.87 ± 2.32 |
+| Furnace (4 → 5) | v0.105.0 → v0.106.0 | +8.57 ± 2.17 | −0.52 ± 2.79 |
+| Pounce (12 → 14) | v0.105.0 → v0.106.0 | +3.78 ± 1.95 | +1.95 ± 1.70 |
+| Synthesis (12 → 14) | v0.105.0 → v0.106.0 | +4.31 ± 1.02 | +0.95 ± 1.75 |
+| Unrelenting (12 → 14) | v0.105.0 → v0.106.0 | +6.07 ± 1.14 | +4.35 ± 2.03 |
+| Juggernaut (5 → 6) | v0.106.0 → v0.107.0 | +2.54 ± 1.46 | −2.00 ± 2.97 |
+| Sic 'Em (2 → 3) | v0.106.0 → v0.107.0 | +4.83 ± 2.99 | +2.23 ± 2.40 |
+| The Scythe (3 → 4) | v0.106.0 → v0.107.0 | +4.59 ± 4.19 | −1.38 ± 3.35 |
+
+Means: first patch beta +7.1 pp against stable +3.3; second +2.5 against +0.6. Clearly
+nonzero (calibrated |z| > 2): beta 8 of 18 (3 of 4, 5 of 14), stable 5 of 18 (3 of 4, 2 of
+14). The 25 cross-branch rows are in `v_beta_estimates.csv`, labelled CROSS-BRANCH; with a
+τ of 3.5–5.3 pp on unchanged cards they are descriptive only, as declared.
+
+Reading. [inferred]
+- **On beta, the changes move the changed cards, and more than on stable.** That holds in
+  both patches and most plainly in the second. There, Death March, Debilitate, Furnace,
+  Synthesis and Unrelenting move by 3–9 pp on beta, against −0.5 to +4.4 on stable. So patch
+  2's flat stable dose-response isn't because its changes were too small for players to
+  notice: beta players noticed them.
+- **Debilitate v0.107.1 has opposite signs:** −6.3 on beta, +1.9 on stable (the stable gap is
+  2.9 calibrated SEs). Triage K1 found the patch-2 line leans on it.
+- **Within beta, unchanged cards barely move** (τ 0.2–2.0 pp; corrected after the review from
+  "0.2–1.4"; R's reused units included). **Across a branch
+  switch they move by 3.5–5.3 pp**, more than at either stable major update (3.35, 2.44).
+  The cross-branch design compares a stable population with a beta population a few days
+  apart, and almost all of that shake is population.
+
+### Part 3. Beta against stable [computed]
+
+Tables: `v_slope.csv`, `v_sign.csv`, `v_coverage.csv`, `v_mae.csv`, `v_forecast.csv` (per
+tweak: forecasts, prediction intervals, naive forecast), `v_revised.csv`.
+
+**a. Slope of stable on beta (errors in both), 95% interval from resampling tweaks:**
+
+| Set | n | Multiplicative, with intercept | Through the origin | Additive, with intercept | Reading (primary) |
+|---|---|---|---|---|---|
+| **All kept** | 18 | **0.58 [0.13, 0.97]** | 0.53 [0.24, 0.66] | 0.37 [−0.03, 0.92] | smaller on stable |
+| First patch | 4 | 0.97 [0.77, 1.17], intercept −3.4 | 0.64 [0.58, 0.68] | 0.99 [0.77, 1.17] | not read (4 points) |
+| **Second patch** (= R's run-rule variant) | 14 | **0.17 [−0.24, 1.12]** | 0.28 [−0.05, 0.67] | 0.04 [−0.25, 0.98] | not informative |
+| Without the v0.107.0 tweaks | 15 | 0.57 [0.13, 0.94] | 0.55 [0.26, 0.67] | 0.36 [−0.02, 0.90] | smaller on stable |
+| Stable reweighted to beta's band mix | 18 | 0.81 [0.41, 1.24] | 0.76 [0.50, 0.92] | 0.59 [0.21, 1.15] | same effect, consistent |
+
+**Sign agreement** (both calibrated |z| > 2): 4 of 4, one-sided p 0.06 (multiplicative); 1 of
+1 (additive). All four are first-patch tweaks or Unrelenting.
+
+**b. Forecast.** Coverage of the prediction intervals (both calibrated errors):
+
+| Set | Calibration | 80%: covered (nominal range) | 95%: covered (nominal range) |
+|---|---|---|---|
+| All kept | multiplicative | 9 of 18 (11–17): overconfident | 16 of 18 (15–18): honest |
+| All kept | additive | 14 of 18: honest | 16 of 18: honest |
+| Second patch | multiplicative | 9 of 14 (8–14): honest | 12 of 14 (11–14): honest |
+| Reweighted to beta's band mix | multiplicative | 15 of 18: honest | 17 of 18: honest |
+
+The two misses at 95% are Debilitate v0.107.1 (gap z +2.9) and Furnace (−2.6). All four
+first-patch tweaks fall outside their 80% intervals on the low side: stable is 2.8–4.5 pp
+below beta in each (gap z −1.4 to −1.9).
+
+MAE against the leave-one-out dose line (17 tweaks with a line forecast; Leading Strike is
+off the line): beta 3.60 pp, naive 2.34, difference **+1.26 [+0.25, +2.34]: beta worse**.
+Second patch alone +1.38 [+0.22, +2.64]; without the v0.107.0 tweaks +1.11 [−0.17, +2.32].
+The dose-ratio variant equals the plain forecast for every kept tweak (none is revised).
+[post hoc, PR #10 review] The "naive dose line" here is fitted on the same release's stable
+effects (leave one out within the patch), so it is a **same-release benchmark**, not a
+pre-release forecast. Two pre-release forecasts are compared in "Review of PR #10" below.
+
+**c. Revised tweaks (descriptive).** Calibrated z of (stable − forecast):
+
+| Tweak | Stable change | Stable β | Cross-branch first step (×dose ratio) | Revision step (×dose ratio) |
+|---|---|---|---|---|
+| Parry | 6 → 10 | +14.1 | −2.0, z +3.1 (−3.5, z +2.2) | 8 → 10: +13.1, z +0.3 (+29.9, z −2.7) |
+| Untouchable v0.103.2 | 9 → 6 | −8.1 | −3.0, z −1.8 (−4.9, z −0.9) | 7 → 6: −4.7, z −1.4 (−12.3, z +0.8) |
+| Reflect | 17 → 15 | +3.4 | +9.1, z −1.1 (+18.9, z −1.5) | 16 → 15: −2.5, z +1.8 (−4.9, z +1.9) |
+
+The cross-branch first steps carry the 3.5–5 pp branch shake, and there are three cards,
+in no consistent pattern. Parry's stable effect matches its unscaled revision step,
+Untouchable's is near its scaled first step, and Reflect's (a nerf with a positive
+stable β) matches nothing. Neither "tracks the stable dose" nor "tracks the beta dose" can
+be told apart here. [inferred]
+
+Reading. [inferred]
+- **Smaller on stable, by about 0.6 of the beta effect pooled.** The interval excludes 1 and
+  0. Part 3 alone doesn't say why.
+- **Population accounts for part of it.** With the stable effects reweighted to beta's
+  ascension mix (two-thirds A7–10), the slope is 0.81 and its interval holds 1. That uses
+  part 1's band effects and is descriptive.
+- Patch 1's four windows sit almost on a line of slope 1 shifted down by 3–4 pp: beta
+  effects there were bigger by a constant. The patch-1 beta builds came 2–4 weeks before
+  stable, so beta players saw the changes on young, small builds (1,600–2,700 runs a
+  character).
+- **Patch 2's beta effects don't line up with its stable effects** (slope 0.17, interval
+  from −0.24 to 1.12). Its stable effects are small and noisy (2 of 14 clear), so a slope
+  can't be pinned. The plainer fact is part 2's: beta moved, stable mostly didn't.
+- **As a forecasting tool, beta loses to the dose line.** Its intervals are roughly honest at
+  95% once both calibrations are in, but its point forecasts run too high. That fits
+  "smaller on stable", not noise.
+
+### What this does and doesn't settle
+
+- **Settled, within limits:**
+  - On the beta branch the changes of patches 1 and 2 moved the changed cards, often by more
+    than on stable (8 of 18 clearly nonzero on beta, 5 of 18 on stable).
+  - Stable effects are smaller than beta effects, about 0.6 of them pooled [0.13, 0.97].
+  - In patch 1, high-ascension players respond more in the change's direction (+2.4 pp,
+    z 5.1); beta players are mostly high ascension.
+  - A beta-only forecast of the stable effect is worse than the patch's dose line.
+  - A branch switch alone shakes unchanged cards by 3.5–5.3 pp.
+- **Bundle vs card-change readings of the release shake, given R part 1 [inferred]:**
+  - On beta, the same card changes arrive in small batches (5–23 cards per boundary). They
+    move the changed cards by as much as stable does or more, while unchanged cards stay
+    within 0.2–2.0 pp (corrected after the review from "0.2–1.4"). Card changes do what card
+    changes do, without a shake.
+  - Unchanged cards shake by 2.4–3.4 pp at the stable major updates, and by 3.5–5.3 pp when
+    only the population changes (cross-branch). So the shake goes with a change in who is
+    playing and with the release as an event, not with the card changes.
+  - That favours the bundle reading (the release as a whole, including who returns and
+    plays) over the card-change one. It adds to R's "no dose relationship at small doses":
+    the same changes, shown to beta players, did not shake their other cards.
+  - It does not settle it. Beta batches are smaller than a major update's 35–63 cards, and
+    the cross-branch design mixes the population change with a different build.
+  - [post hoc, PR #10 review] One alternative inside "who is playing" that R part 2 can't
+    see: **lapsed players returning at a major update.** R part 2's within-player check uses
+    token holders with offers in both blocks, so a player absent from the before block who
+    comes back for the release is outside it. So are all players without a token. If
+    returners pick differently (rusty, or re-learning a changed game), the release shake
+    could be a mix shift that R's subset misses. Testable with section U's per-build token
+    data; see the token designs below.
+- **Not settled:**
+  - Why stable effects are smaller: population (part of it, by the ascension reweighting),
+    dilution by players who never saw the change, anticipation (players who already
+    adapted on beta), or later settling. Part 3 doesn't separate them, as declared.
+  - Why patch 2's stable effects are flat while its beta effects are not. V shows the
+    changes were noticeable. The population reweighting is pooled, not by patch, and patch
+    2's band difference is not shown, so V doesn't attribute this.
+  - Debilitate v0.107.1's sign flip.
+  - Whether the revised tweaks track the stable or the beta dose (three cards, no pattern).
+- The factors and every reported count are unaffected; nothing here is a headline.
+
+### Not in this task: what part 0 suggests the token designs need
+
+Splitting stable effects into beta veterans and main-only players, and comparing the same
+players on beta and stable, both need the refreshed per-build tables with tokens (section U).
+From part 0:
+- **Volume.** A patch-2 beta block holds 4,600–9,400 runs per character. At the token
+  coverage of the second window (G1: about one run in six or fewer), that is roughly
+  700–1,500 token runs per block. Enough for a pooled split, not for one card at a time.
+  Patch-1 beta blocks (1,600–2,700 runs) would give 250–450 token runs: too thin. Their
+  pages are also the older ones, where the key is often missing.
+- **Definitions to fix first:**
+  - a beta veteran = a token with at least one run on a beta build where the card already
+    had its new value, before the stable release;
+  - a main-only player = a token with stable runs in the window and none on beta builds;
+  - branch is read from `build_id` (beta-only builds), never from a run field.
+- **Counts needed before any fit:**
+  - tokens on both branches per window;
+  - their runs and treated offers in the stable weeks 0–3 block;
+  - the share of stable after-block offers from beta veterans (the dilution weight).
+- **Design:**
+  - stable effects by group (veterans vs main-only), as R part 2 did with a token × card
+    effect;
+  - for same-player comparisons, tokens with treated offers on both beta blocks and on
+    stable weeks 0–3.
+  - The ascension mix differs by branch (part 0c), so ascension bands should be in both
+    designs.
+- **[post hoc, PR #10 review] Returning lapsed players at the major updates** (an alternative
+  to R part 2's within-player reading, which sees only tokens playing both blocks):
+  - definition: a token with runs before the before block, none in the before block, and runs
+    in the after block. A continuing token has runs in both blocks; a new token has none
+    before the after block;
+  - counts first: the share of after-block offers from returning, continuing and new tokens,
+    per window, against the same shares at a quiet stable boundary (v0.103.2 → v0.103.3);
+  - then unchanged cards' placebo spread for returning against continuing tokens, weeks
+    0–3. If the shake sits in returners, it is a mix shift R part 2 missed;
+  - limits: token holders only (about one run in six or fewer in the second window), and
+    "lapsed" depends on how far back the per-build tables reach.
+
+### Proposed and applied updates to SPIROMETRY.md (applied 2026-11-30)
+
+- "Staggered rollout (beta before stable): feasible on volume" gains a status sentence for
+  triage V.
+- Analysis idea 7 points to V.
+- Open question 8 gains a line on V's bearing on the bundle reading.
+
+The text is in SPIROMETRY.md; PLAN.md has the status line and decision-log entries.
+
+### Privacy check, files and runtime
+
+- **Privacy check, clean.** `v_beta.py` checks all 18 `triage/out_final/v_*.csv` tables at the
+  end of every run:
+  - no column name matches uploader, player, run_key, run_hash, screen_id, hash, steam,
+    start_time, token or seed;
+  - no non-numeric value looks like a hex hash or a joined key, or runs over 120 characters.
+  - Text columns hold card ids, card-patch ids, characters, build, group and boundary labels,
+    designs, readings and dates.
+  - Players appear only as run counts (`runs_before`, `runs_after`, `n_runs`); no token is
+    used in this section.
+  - `run_key` is used in memory only, for clustering and distinct counts, and is neither
+    printed nor written.
+- **Files to commit:**
+  - `triage/scripts/v_beta.py` (new), `triage/TRIAGE.md`, `SPIROMETRY.md`, `PLAN.md`,
+    `README.md`;
+  - in `triage/out_final/`: `v_inventory.csv`, `v_counts.csv`, `v_ascension.csv`,
+    `v_power.csv`, `v_band_fits.csv`, `v_band_effects.csv`, `v_band_placebo.csv`,
+    `v_band_pooled.csv`, `v_beta_fits.csv`, `v_beta_estimates.csv`,
+    `v_beta_placebo_units.csv`, `v_beta_placebo_boundaries.csv`, `v_slope.csv`, `v_sign.csv`,
+    `v_coverage.csv`, `v_mae.csv`, `v_forecast.csv`, `v_revised.csv`.
+  - These are also the tables for plotting; no figure was made.
+- **Runtime:** part 0 74 s; part 1 29 minutes (5.5 GB); part 2 fits under 15 minutes
+  (not timed exactly), tables 20 s; part 3 about 2 minutes; the gate check and the timings
+  about 3 minutes; `pytest tests` about 4.5 minutes.
+
+### Review of PR #10: post hoc additions [computed, POST HOC]
+
+Everything in this subsection was computed or written after section V's results were read,
+in answer to Phil's review comments on PR #10. No rule, declared outcome or earlier table
+changes. The new tables come from `python triage/scripts/v_beta.py --posthoc`, which reads
+only saved tables (1 s) and writes `v_posthoc_forecasts.csv`, `v_posthoc_scores.csv`,
+`v_posthoc_offset.csv` and `v_posthoc_noise.csv`. The post hoc notes added to the Answer,
+part 3b and the settle list are tagged "[post hoc, PR #10 review]".
+
+**1. The pooled slope and patch 1's offset.** The pooled 0.58 [0.13, 0.97] is carried by the
+four patch-1 windows. They hold the largest beta effects (6–14 pp) and all fall below R's
+3,000-run rule. Patch 2 alone gives 0.17 [−0.24, 1.12] (already in part 3a). Patch 1's
+offset, from `v_posthoc_offset.csv`:
+
+| | Multiplicative | Additive |
+|---|---|---|
+| York intercept, all four | −3.4 pp (slope 0.97) | −3.7 pp (slope 0.99) |
+| Intercept leaving out Glitterstream / Refine Blade / Leading Strike / Memento Mori | −4.0 / −3.4 / −4.3 / −1.5 | −4.1 / −3.8 / −4.3 / −1.5 |
+| Weighted mean gap, stable − beta | −3.6 ± 1.2 pp (z −3.1) | −3.8 ± 1.8 pp (z −2.0) |
+
+Reading. [inferred]
+- Stable sits below beta in all four tweaks, by 2.8–4.5 pp each, and no single gap is clear
+  (z −1.4 to −1.9).
+- The intercept has two degrees of freedom. Leaving out Memento Mori moves it from −3.4 to
+  −1.5 (slope 0.78), so its size isn't pinned.
+- The mean gap's z treats the four as independent. They aren't: all four share
+  v0.103.2's stable release, and Glitterstream and Refine Blade share a beta boundary and a
+  character. So z −3.1 overstates.
+- "Beta above stable by about 3–4 pp in patch 1" is a description of four cards, not an
+  estimate of a constant.
+
+**2. Noise floor by branch** (`v_posthoc_noise.csv`, the 18 kept tweaks):
+
+| | Beta | Stable |
+|---|---|---|
+| Calibration | each window's placebos: factor 0.68–2.45 (floored at 1), τ 0.22–2.00 pp | factor 4.10 / 2.67, τ 3.35 / 2.44 pp |
+| Median calibrated SE, multiplicative / additive | 1.48 / 1.62 pp | 1.95 / 2.60 pp |
+| Clear (\|z\| > 2), multiplicative: all / patch 2 | 8 / 5 | 5 / 2 |
+| Clear, additive: all / patch 2 | 9 / 6 | 1 / 0 |
+| Beta effects clear if judged by the stable SEs, mult / add: all / patch 2 | 9 / 6; 5 / 3 | — |
+
+Reading. [inferred]
+- Clear counts across branches mix effect size with the noise floor. The slope, which carries
+  both branches' errors, is the like-for-like comparison.
+- With the multiplicative errors, the floor doesn't explain the gap: beta's effects would
+  stay clear at stable's SEs (9 of 18).
+- With the additive errors, about half of it is floor: 9 clear on beta, 5 at stable's SEs,
+  against 1 on stable.
+
+**3. The band difference's calibration.** Yes, it is calibrated by the band-difference
+placebos. Part 1 fits the same band model on the 463 placebo pairs, and the pooled difference
+uses that robust sd of the band-difference z as its factor (1.73 patch 1, 1.46 patch 2) and
+that τ as its additive term (3.35, 2.72 pp). Both calibrations were already reported:
++2.36 ± 0.46 (z 5.15) multiplicative and +2.32 ± 0.74 (z 3.13) additive for patch 1. The
+level-effect factors (4.10, 2.67) are not used for the difference. No change.
+
+**4. Returning lapsed players.** Added as an alternative R part 2 can't see, in the settle
+list and in the token-design list; it is testable with section U's per-build token data. Not
+computed.
+
+**5. Pre-release forecasts.** Part 3b's dose line is a same-release benchmark: it is fitted
+on the same release's stable effects, leave one out within the patch. Two pre-release
+forecasts were added:
+- **The beta dose line:** a meta-regression of the beta effect (log-odds units, beta's
+  before rate) on ln dose, with the window-calibrated SEs. It is fitted leave one out on the
+  patch's kept beta tweaks on the line. The forecast is slope × the tweak's stable dose
+  ("slope", Phil's wording), or intercept + slope × dose ("line"). It is converted to pp with
+  the stable before rate.
+- **Patch 1's stable weeks 0–3 line applied to patch 2's doses:** fitted on patch 1's 24
+  line tweaks with SE × 4.10, in the same two forms. Patch 1's weeks 0–3 end on 2026-05-07,
+  before v0.107.1 (2026-06-18).
+
+Forecast SE: the line's parameter variance at the dose plus its τ². Both lines use the
+multiplicative weights; the two calibrations differ in the stable SE. Leading Strike
+(mixed direction) is off every line, so it is left out here.
+
+Patch 2 (14 tweaks; nominal ranges 8–14 at 80%, 11–14 at 95%):
+
+| Forecast | Pre-release | MAE, pp | − raw beta [95%] | 80% mult / add | 95% mult / add |
+|---|---|---|---|---|---|
+| Raw beta | yes | 3.60 | — | 9 / 10 | 12 / 12 |
+| Same-release benchmark | no | 2.22 | −1.38 [−2.64, −0.22] | 11 / 12 | 13 / 13 |
+| Beta dose line, slope | yes | 3.35 | −0.25 [−1.26, +0.70] | 8 / 8 | 12 / 13 |
+| Beta dose line, line | yes | 4.08 | +0.48 [−0.70, +1.76] | **7** / 9 | **9** / **9** |
+| Patch 1 stable line, slope | yes | 4.21 | +0.61 [−0.58, +1.83] | 9 / 8 | 13 / 13 |
+| Patch 1 stable line, line | yes | 4.04 | +0.44 [−0.80, +1.70] | 10 / 10 | 13 / 13 |
+
+Bold: below the nominal range (overconfident).
+
+All 17 kept tweaks on the line (nominal 10–16, 14–17): raw beta 3.60; same-release benchmark
+2.34 (−1.26 [−2.34, −0.25], as part 3b); beta dose line 4.66 (slope) and 4.71 (line).
+- **Patch 1's beta line rests on 2 points per fit, not 3.** Patch 1 has four kept beta
+  tweaks, but Leading Strike is off the line, so leaving one out leaves two.
+- Each such fit is exact, with no residual check. Its forecasts are not meaningful (MAE 10.8
+  slope, 7.6 line, on 3 tweaks), and they are what pull the pooled beta-line MAE above raw
+  beta.
+- Patch 1 is not read here.
+
+Reading. [inferred]
+- **Only the same-release benchmark beats raw beta.** Among forecasts available before
+  v0.107.1's release, none is clearly better or worse than raw beta on patch 2: the beta
+  slope line is a little better (−0.25), and patch 1's stable slope is a little worse
+  (+0.61). All run above stable on average, like raw beta: mean stable − forecast is −1.1 to
+  −3.0 pp, against −1.8 for raw beta and −0.1 for the same-release benchmark.
+- **Part 3b's "beta loses to the dose line" holds only against a benchmark that already
+  knows the release's stable effects.** It says the stable release had its own, flatter
+  pattern. It does not say a pre-release forecast beats beta.
+- Coverage is honest for raw beta, both slope forms and patch 1's line on patch 2. The beta
+  "line" form is overconfident: its intercept carries beta's level into the stable forecast.
+- Fourteen tweaks; post hoc; six forecasts compared, so no single difference is a finding.
+
+**Checks.**
+- The same-release rows reproduce part 3b: MAE 2.340 against 3.595 on the 17 tweaks, and
+  the same bootstrap interval with its sign flipped.
+- The raw-beta coverage on 17 tweaks equals part 3b's on 18, less Leading Strike.
+
+**A correction found while answering (a transcription slip, no result changes).** The text
+gave the within-beta τ of unchanged cards as "0.2–1.4 pp" (part 2's reading and the settle
+list) and "0.2–1.8 pp" (the Answer). `v_beta_placebo_units.csv` gives **0.22–2.00 pp** over
+the 15 beta-window units: patch 1's three new units are 0.22–1.20, and R's reused patch-2 units
+are 0.57–2.00, with necrobinder v0.106.0 → v0.107.0 the 2.00. The text, SPIROMETRY.md and
+PLAN.md now say 0.2–2.0. The top of the range is near stable patch 2's 2.44, so "beta barely
+shakes" holds for most beta windows, not all.
+
+**Privacy.** The four new tables pass the same check as the other 18 (22 clean). They hold
+card-patch ids, patch, forecast labels and numbers only.
+
+**Files added by the review:** `triage/out_final/v_posthoc_forecasts.csv`,
+`v_posthoc_scores.csv`, `v_posthoc_offset.csv`, `v_posthoc_noise.csv`; edits to
+`triage/scripts/v_beta.py` (the `--posthoc` option), this section, SPIROMETRY.md and PLAN.md.

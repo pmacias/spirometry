@@ -1,0 +1,110 @@
+card_patch_id,color,patch,label,design,before,after,before_start,after_start,fit_on,runs_before,offers_before,treated_offers_before,runs_after,offers_after,treated_offers_after
+ANTICIPATE@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,18256,1590,61484,1656
+ANTICIPATE@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,25135,17436,680358,18235
+COLLISION_COURSE@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,16291,1634,66969,1866
+COLLISION_COURSE@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21849,15071,596640,16377
+CORROSIVE_WAVE@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,3278,1590,61484,268
+CORROSIVE_WAVE@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,4434,17436,680358,3092
+DANSE_MACABRE@v0.103.2/patch,necrobinder,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15068,589200,5896,1417,55135,550
+DANSE_MACABRE@v0.103.2/patch,necrobinder,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,20619,804011,8074,13961,532541,5484
+DEBILITATE@v0.103.2/patch,necrobinder,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15068,589200,5867,1417,55135,497
+DEBILITATE@v0.103.2/patch,necrobinder,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,20619,804011,7900,13961,532541,5227
+FIGHT_ME@v0.103.2/patch,ironclad,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,18371,712917,6979,1610,68619,679
+FIGHT_ME@v0.103.2/patch,ironclad,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,24946,964465,9360,17998,710396,6949
+FLICK_FLACK@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,18188,1590,61484,1678
+FLICK_FLACK@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,24903,17436,680358,18228
+GATHER_LIGHT@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,16291,1634,66969,1754
+GATHER_LIGHT@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21885,15071,596640,16104
+GLITTERSTREAM@v0.103.2/patch,regent,first,beta window,beta,v0.100.0,v0.101.0,2026-03-19,2026-03-26,all offers,1634,66969,1857,2662,115484,3169
+GLITTERSTREAM@v0.103.2/patch,regent,first,beta window,cross-branch,v0.99.1,v0.101.0,2026-03-17,2026-03-26,all offers,15608,588733,16307,2662,115484,3169
+GLITTERSTREAM@v0.103.2/patch,regent,first,beta window,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21827,15071,596640,16066
+GRAND_FINALE@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,3284,1590,61484,262
+GRAND_FINALE@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,4399,17436,680358,3141
+HEIRLOOM_HAMMER@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,2882,1634,66969,300
+HEIRLOOM_HAMMER@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,3802,15071,596640,2791
+HEMOKINESIS@v0.103.2/patch,ironclad,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,18371,712917,7002,1610,68619,676
+HEMOKINESIS@v0.103.2/patch,ironclad,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,24946,964465,9440,17998,710396,6981
+I_AM_INVINCIBLE@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,2870,1634,66969,267
+I_AM_INVINCIBLE@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,3748,15071,596640,2808
+KINGLY_KICK@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,5821,1634,66969,656
+KINGLY_KICK@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,7809,15071,596640,5867
+LEADING_STRIKE@v0.103.2/patch,silent,first,beta window,beta,v0.101.0,v0.102.0,2026-03-26,2026-04-02,all offers,2080,88296,2361,2689,110690,2971
+LEADING_STRIKE@v0.103.2/patch,silent,first,beta window,cross-branch,v0.99.1,v0.102.0,2026-03-17,2026-04-02,all offers,17023,677466,18158,2689,110690,2971
+LEADING_STRIKE@v0.103.2/patch,silent,first,beta window,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,25133,17436,680358,18446
+MEMENTO_MORI@v0.103.2/patch,silent,first,beta window,beta,v0.102.0,v0.103.0,2026-04-02,2026-04-09,all offers,2689,110690,1108,2666,107591,1029
+MEMENTO_MORI@v0.103.2/patch,silent,first,beta window,cross-branch,v0.99.1,v0.103.0,2026-03-17,2026-04-09,all offers,17023,677466,6861,2666,107591,1029
+MEMENTO_MORI@v0.103.2/patch,silent,first,beta window,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,9445,17436,680358,6792
+PARRY@v0.103.2/patch,regent,first,revised,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,5951,1634,66969,648
+PARRY@v0.103.2/patch,regent,first,revised,revision,v0.100.0,v0.101.0,2026-03-19,2026-03-26,all offers,1634,66969,648,2662,115484,1177
+PARRY@v0.103.2/patch,regent,first,revised,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,7964,15071,596640,6205
+PATTER@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,9656,1634,66969,1612
+PATTER@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,13283,15071,596640,12556
+PINPOINT@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,6838,1590,61484,571
+PINPOINT@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,9289,17436,680358,6801
+REFINE_BLADE@v0.103.2/patch,regent,first,beta window,beta,v0.100.0,v0.101.0,2026-03-19,2026-03-26,all offers,1634,66969,1796,2662,115484,3176
+REFINE_BLADE@v0.103.2/patch,regent,first,beta window,cross-branch,v0.99.1,v0.101.0,2026-03-17,2026-03-26,all offers,15608,588733,16258,2662,115484,3176
+REFINE_BLADE@v0.103.2/patch,regent,first,beta window,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21702,15071,596640,16226
+SCULPTING_STRIKE@v0.103.2/patch,necrobinder,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15068,589200,10256,1417,55135,1274
+SCULPTING_STRIKE@v0.103.2/patch,necrobinder,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,20619,804011,14132,13961,532541,10835
+SERPENT_FORM@v0.103.2/patch,silent,first,beta window,beta,v0.100.0,v0.101.0,2026-03-19,2026-03-26,upgraded offers,1590,61484,4,2080,88296,12
+SERPENT_FORM@v0.103.2/patch,silent,first,beta window,cross-branch,v0.99.1,v0.101.0,2026-03-17,2026-03-26,upgraded offers,17023,677466,103,2080,88296,12
+SERPENT_FORM@v0.103.2/patch,silent,first,beta window,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,upgraded offers,23763,929685,127,17436,680358,80
+SKEWER@v0.103.2/patch,silent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,6869,1590,61484,624
+SKEWER@v0.103.2/patch,silent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,9344,17436,680358,6945
+SOLAR_STRIKE@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,16132,1634,66969,1814
+SOLAR_STRIKE@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21638,15071,596640,16177
+UNTOUCHABLE@v0.103.2/patch,silent,first,revised,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,17023,677466,18170,1590,61484,1645
+UNTOUCHABLE@v0.103.2/patch,silent,first,revised,revision,v0.101.0,v0.102.0,2026-03-26,2026-04-02,all offers,2080,88296,2360,2689,110690,3005
+UNTOUCHABLE@v0.103.2/patch,silent,first,revised,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,23763,929685,24890,17436,680358,18153
+WROUGHT_IN_WAR@v0.103.2/patch,regent,first,cross-branch only,cross-branch,v0.99.1,v0.100.0,2026-03-17,2026-03-19,all offers,15608,588733,16248,1634,66969,1756
+WROUGHT_IN_WAR@v0.103.2/patch,regent,first,cross-branch only,stable weeks 0-3,v0.99.1,v0.103.2,2000-01-01,2026-04-16,all offers,21214,788886,21772,15071,596640,16236
+BULWARK@v0.107.1/patch,regent,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,all offers,5561,233021,2327,6648,277751,2772
+BULWARK@v0.107.1/patch,regent,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,all offers,12599,501923,4933,6648,277751,2772
+BULWARK@v0.107.1/patch,regent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,9999,374832,3664,18930,723141,7268
+CRESCENT_SPEAR@v0.107.1/patch,regent,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,all offers,5561,233021,6255,6648,277751,7514
+CRESCENT_SPEAR@v0.107.1/patch,regent,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,all offers,12599,501923,13630,6648,277751,7514
+CRESCENT_SPEAR@v0.107.1/patch,regent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,9999,374832,10366,18930,723141,19866
+DEATH_MARCH@v0.107.1/patch,necrobinder,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,5844,234289,2278,6706,250638,2469
+DEATH_MARCH@v0.107.1/patch,necrobinder,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,11391,435795,4346,6706,250638,2469
+DEATH_MARCH@v0.107.1/patch,necrobinder,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11759,427630,4237,21298,770531,7505
+DEBILITATE@v0.107.1/patch,necrobinder,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,5844,234289,2250,6706,250638,2383
+DEBILITATE@v0.107.1/patch,necrobinder,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,11391,435795,4286,6706,250638,2383
+DEBILITATE@v0.107.1/patch,necrobinder,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11759,427630,4195,21298,770531,7534
+FURNACE@v0.107.1/patch,regent,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,6648,277751,2776,7087,276838,2883
+FURNACE@v0.107.1/patch,regent,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,12599,501923,5041,7087,276838,2883
+FURNACE@v0.107.1/patch,regent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,9999,374832,3793,18930,723141,7251
+HYPERBEAM@v0.107.1/patch,defect,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,all offers,4566,190762,840,6948,284930,1250
+HYPERBEAM@v0.107.1/patch,defect,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,all offers,11948,473055,2214,6948,284930,1250
+HYPERBEAM@v0.107.1/patch,defect,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11625,433098,2068,20187,783888,3600
+JUGGERNAUT@v0.107.1/patch,ironclad,second,beta window,beta,v0.106.0 v0.106.1,v0.107.0,2026-05-21,2026-06-04,all offers,9431,364304,1466,9081,355183,1485
+JUGGERNAUT@v0.107.1/patch,ironclad,second,beta window,cross-branch,v0.103.3,v0.107.0,2026-05-29,2026-06-04,all offers,14489,536816,2589,9081,355183,1485
+JUGGERNAUT@v0.107.1/patch,ironclad,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,14725,546542,2637,25684,981546,4549
+PATTER@v0.107.1/patch,regent,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,all offers,5561,233021,5954,6648,277751,7166
+PATTER@v0.107.1/patch,regent,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,all offers,12599,501923,10660,6648,277751,7166
+PATTER@v0.107.1/patch,regent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,9999,374832,7031,18930,723141,15589
+POUNCE@v0.107.1/patch,silent,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,6592,280313,2634,8081,316177,3121
+POUNCE@v0.107.1/patch,silent,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,13995,547020,5505,8081,316177,3121
+POUNCE@v0.107.1/patch,silent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,14072,520786,5326,26276,974964,9627
+REFLECT@v0.107.1/patch,regent,second,revised,cross-branch,v0.103.2,v0.104.0,2026-04-16,2026-04-23,all offers,12599,501923,4890,5561,233021,2266
+REFLECT@v0.107.1/patch,regent,second,revised,revision,v0.106.0 v0.106.1,v0.107.0,2026-05-21,2026-06-04,all offers,7087,276838,2737,7364,282024,2801
+REFLECT@v0.107.1/patch,regent,second,revised,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,9999,374832,3804,18930,723141,7088
+ROYALTIES@v0.107.1/patch,regent,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,upgraded offers,5561,233021,15,6648,277751,35
+ROYALTIES@v0.107.1/patch,regent,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,upgraded offers,12599,501923,52,6648,277751,35
+ROYALTIES@v0.107.1/patch,regent,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,upgraded offers,9999,374832,51,18930,723141,86
+SIC_EM@v0.107.1/patch,necrobinder,second,beta window,beta,v0.106.0 v0.106.1,v0.107.0,2026-05-21,2026-06-04,all offers,6706,250638,2477,7118,261033,2559
+SIC_EM@v0.107.1/patch,necrobinder,second,beta window,cross-branch,v0.103.3,v0.107.0,2026-05-29,2026-06-04,all offers,11563,420071,4088,7118,261033,2559
+SIC_EM@v0.107.1/patch,necrobinder,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11759,427630,4162,21298,770531,7403
+SYNTHESIS@v0.107.1/patch,defect,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,6948,284930,2786,8365,325683,3091
+SYNTHESIS@v0.107.1/patch,defect,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,11948,473055,4644,8365,325683,3091
+SYNTHESIS@v0.107.1/patch,defect,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11625,433098,4271,20187,783888,7894
+THE_SCYTHE@v0.107.1/patch,necrobinder,second,beta window,beta,v0.106.0 v0.106.1,v0.107.0,2026-05-21,2026-06-04,all offers,6706,250638,1120,7118,261033,1154
+THE_SCYTHE@v0.107.1/patch,necrobinder,second,beta window,cross-branch,v0.103.3,v0.107.0,2026-05-29,2026-06-04,all offers,11563,420071,1871,7118,261033,1154
+THE_SCYTHE@v0.107.1/patch,necrobinder,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11759,427630,1905,21298,770531,3523
+UNRELENTING@v0.107.1/patch,ironclad,second,beta window,beta,v0.105.0 v0.105.1,v0.106.0 v0.106.1,2026-05-07,2026-05-21,all offers,7543,302675,2872,9431,364304,3410
+UNRELENTING@v0.107.1/patch,ironclad,second,beta window,cross-branch,v0.103.2,v0.106.0 v0.106.1,2026-04-16,2026-05-21,all offers,14415,574830,5618,9431,364304,3410
+UNRELENTING@v0.107.1/patch,ironclad,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,14725,546542,5352,25684,981546,9816
+UNTOUCHABLE@v0.107.1/patch,silent,second,cross-branch only,cross-branch,v0.103.2,v0.104.0,2026-04-16,2026-04-23,upgraded offers,13995,547020,2036,4937,211885,768
+UNTOUCHABLE@v0.107.1/patch,silent,second,cross-branch only,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,upgraded offers,14072,520786,2028,26276,974964,3600
+UPROAR@v0.107.1/patch,defect,second,beta window,beta,v0.104.0,v0.105.0 v0.105.1,2026-04-23,2026-05-07,all offers,4566,190762,5201,6948,284930,7861
+UPROAR@v0.107.1/patch,defect,second,beta window,cross-branch,v0.103.2,v0.105.0 v0.105.1,2026-04-16,2026-05-07,all offers,11948,473055,12843,6948,284930,7861
+UPROAR@v0.107.1/patch,defect,second,beta window,stable weeks 0-3,v0.103.3,v0.107.1,2000-01-01,2026-06-18,all offers,11625,433098,11761,20187,783888,21260

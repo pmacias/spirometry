@@ -1,0 +1,13 @@
+set,calibration,n,n_both_clear,n_same_sign,p_one_sided,n_beta_clear,n_stable_clear
+all kept,mult,18,4,4,0.0625,8,5
+all kept,add,18,1,1,0.5,9,1
+first,mult,4,3,3,0.125,3,3
+first,add,4,1,1,0.5,3,1
+second,mult,14,1,1,0.5,5,2
+second,add,14,0,0,,6,0
+variant: R's run rule (no patch-1 windows),mult,14,1,1,0.5,5,2
+variant: R's run rule (no patch-1 windows),add,14,0,0,,6,0
+variant: no v0.107.0 tweaks (date reading),mult,15,4,4,0.0625,8,5
+variant: no v0.107.0 tweaks (date reading),add,15,1,1,0.5,8,1
+variant: stable reweighted to beta band mix,mult,18,3,3,0.125,8,5
+variant: stable reweighted to beta band mix,add,18,3,3,0.125,9,3

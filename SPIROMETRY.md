@@ -1549,6 +1549,18 @@ time (v0.103.3, v0.103.2) on the 1,513 pages; 32k–57k against 93k–173k on th
 branch), so comparisons are within branch or allow branch-specific trends, never a pooled
 before/after.
 
+*Status (triage V, 2026-11-30, exploratory, final tables):* the beta-window design is run for
+the 20 patch 1–2 tweaks that have a beta-only before block (18 kept; the other 23 first
+appeared on the first beta after a stable release and can only be compared across branches).
+Beta effects are larger than stable weeks 0–3 effects: stable ≈ 0.58 × beta
+[0.13, 0.97] (errors in both, calibrated). The interval holds 1 (0.81 [0.41, 1.24]) once the
+stable effects are reweighted to beta's ascension mix: beta offers are about two-thirds A7–10
+against a third on stable, and patch 1's effects are larger at high ascension (+2.4 pp,
+z 5.1). As a forecast of the stable effect, the beta effect does worse than the patch's dose
+line (MAE 3.6 against 2.3 pp). Unchanged cards move 0.2–1.4 pp (τ) within beta and 3.5–5.3
+pp across a branch switch, so a cross-branch before/after is not usable as a card estimate.
+Not yet verified beyond triage.
+
 **Snapshot reach and backfill.** Complete (2026-10-04): 2,071 pages, play dates to
 2026-10-04 19:18 UTC (the 1,513 pages of 2026-09-29 reached submissions and play dates of
 about 2026-08-30). Backfill
@@ -1735,7 +1747,8 @@ close to randomized. That supports:
    also a finding: patches move the whole meta. With same-color controls, substitution
    biases the pick-rate DiD *away from* zero (controls rise after a nerf, fall after a buff);
    only complements push toward zero (triage F, L).
-7. **Staggered rollout.** Beta gets changes before stable. Staggered-adoption DiD.
+7. **Staggered rollout.** Beta gets changes before stable. Staggered-adoption DiD. *First pass: triage V (beta-window effects against stable; see
+   "Audit decisions", staggered rollout).*
 8. **Survival.** Floor of death as a survival curve; hazard by encounter to find the real
    difficulty walls, and how patches to enemies/bosses moved them.
 9. **Hierarchical Bayes.** Card effects with partial pooling across characters and
@@ -1852,7 +1865,13 @@ close to randomized. That supports:
    at each major update (about 5.5 pp² [3.3, 8.2], ~2.3 pp), extra movement in the first weeks
    after one (2.3 pp² [1.0, 3.4], fading within that period), slow drift otherwise (0.4 pp²
    per week [0.01, 0.70]), and no constant weekly floor (0.0 [−0.8, 1.0]). Not a random walk.
-   The game's first two weeks sit well above the fit. Not yet verified.
+   The game's first two weeks sit well above the fit. Beta builds, exploratory (triage V,
+   final tables): on beta the same card changes move the changed cards as much as on stable
+   or more (pooled slope of stable on beta 0.58 [0.13, 0.97]), while unchanged cards move
+   0.2–1.4 pp (τ); a branch switch alone moves them 3.5–5.3 pp. So the card changes act
+   without a shake, and the shake goes with the release and who is playing. That favours
+   the bundle reading over re-evaluation in proportion to changes (inferred; beta batches
+   are 5–23 cards against 35–63 at a major update). Not yet verified.
 9. Whether the second patch's flat dose-response survives calibrated errors. Answered on the
    1,873-page tables (triage C): it does; the patch difference depends on the ruler (triage
    B, K2) and leans on Debilitate v0.107.1 (triage K1). Final rerun, primary spec, weeks 0–3:

@@ -351,6 +351,17 @@ builds"). Open: the downloads and the v2 build (Phil), part 3 (`u_refresh.py --p
 after them), the post-v0.107.1 `builds.csv` rows (wiki pages), `.gitignore` lines (the
 sandbox can't write it). No factor, number, guide, `results/` or headline change. Not
 committed (git not attempted, as instructed).*
+*Status (CC, 2026-11-30): triage section V (the beta builds of patches 1–2,
+`triage/scripts/v_beta.py`) run on the final tables, exploratory, outputs in
+`triage/out_final/v_*.csv`; rules written after part 0's counts and before any fit. On beta
+the changes move the changed cards more than on stable (stable ≈ 0.58 × beta [0.13, 0.97];
+0.81 [0.41, 1.24] reweighted to beta's ascension mix); patch 1's effects are larger at high
+ascension (+2.4 pp, z 5.1); beta forecasts stable worse than the dose line; a branch switch
+shakes unchanged cards 3.5–5.3 pp against 0.2–1.4 within beta. SPIROMETRY.md updated
+(staggered rollout status, analysis idea 7, open question 8). No factor, number, guide,
+`results/` or headline change. Open: the token designs (beta veterans, same players) need
+the per-build tables with tokens (section U). Not committed (git not attempted, as
+instructed). Next: Phil reviews the section.*
 1. **Offer-rate check** (design validity): a patch shouldn't move how often a card is offered.
    If it does, something else changed (card pool, rarity) and that card's comparison is suspect.
 2. **Pick-rate DiD for numeric tweaks** — the minimum result.
@@ -366,7 +377,8 @@ committed (git not attempted, as instructed).*
 7. **Hierarchical Bayes:** partial pooling across cards, characters, and ascension, so rarely
    offered cards don't get extreme estimates. *Future work, not planned.*
 8. **Staggered rollout** (beta before stable), if the audit shows enough beta runs. *Future
-   work, not planned.*
+   work, not planned. Exploratory first pass: triage V (2026-11-30), beta-window effects of
+   18 patch 1–2 tweaks against their stable effects.*
 9. **Reworks:** before/after estimates, reported separately. *Future work, not planned.*
 
 ### 6. Metric and dashboard
@@ -1750,3 +1762,18 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   `build_info` needs `--include-sealed`. `builds.csv` is not extended until the wiki pages
   for v0.111.1–v0.114.0 are cached (no guessed or blank rows: a row makes a build
   `released`).
+- Beta builds of patches 1–2 (triage V, 2026-11-30; CC's choices, written after part 0's
+  counts and before any fit): a beta-only before block is the beta group just before the
+  first-appearance build, if its version sorts after the stable build current then (version
+  order, not dates, so v0.106.x counts as after stable v0.103.3, a no-card-change patch; the
+  date reading is a reported variant), with the card's events unchanged across it and equal
+  to the stable old value. Blocks and hotfix merges are R part 1's (21 days, ≤ 3 days).
+  Kept if ≥ 51 treated offers per block and an envelope SE ≤ 2 pp (drops Serpent Form and
+  Royalties); R's 3,000-run rule is not a drop rule (it would remove all patch-1 windows)
+  and is a reported variant. Window calibration from the window's own placebos (R's saved
+  fits reused for patch 2 after a gate; factor floored at 1). Part 1's band model adds
+  card_id^band and block^band to the interaction; bands A0–1 / A2–6 / A7–10 fixed from the
+  offer shares. Part 3's slope is York (errors in both, calibrated SEs) with an intercept,
+  primary; the naive forecast is the patch's leave-one-out dose line with its intercept.
+- Cross-branch before/after comparisons (stable build against the first beta) are not used as
+  card estimates (triage V): unchanged cards move 3.5–5.3 pp (τ) across a branch switch.

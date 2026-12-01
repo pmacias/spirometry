@@ -357,7 +357,10 @@ committed (git not attempted, as instructed).*
 the changes move the changed cards more than on stable (stable ≈ 0.58 × beta [0.13, 0.97];
 0.81 [0.41, 1.24] reweighted to beta's ascension mix); patch 1's effects are larger at high
 ascension (+2.4 pp, z 5.1); beta forecasts stable worse than the dose line; a branch switch
-shakes unchanged cards 3.5–5.3 pp against 0.2–1.4 within beta. SPIROMETRY.md updated
+shakes unchanged cards 3.5–5.3 pp against 0.2–2.0 within beta. Post hoc after Phil's PR #10
+review (`v_beta.py --posthoc`, `v_posthoc_*.csv`): the dose line beta loses to is a
+same-release benchmark; against pre-release forecasts beta is no worse on patch 2; the pooled
+slope is carried by patch 1's four windows. SPIROMETRY.md updated
 (staggered rollout status, analysis idea 7, open question 8). No factor, number, guide,
 `results/` or headline change. Open: the token designs (beta veterans, same players) need
 the per-build tables with tokens (section U). Not committed (git not attempted, as

@@ -6238,19 +6238,37 @@ Everything below in section V was computed after the rules above were written.
 the dose line does.**
 - **Slope:** across the 18 kept tweaks, the stable effect is about 0.58 times the beta effect (errors-in-both slope 0.58 [0.13, 0.97],
   "smaller on stable").
+  - [post hoc, PR #10 review] The pooled 0.58 is carried by the four patch-1 windows, which
+    hold the largest beta effects and fall below R's 3,000-run rule. Patch 2 alone gives
+    0.17 [−0.24, 1.12], not informative. Patch 1's −3.4 pp offset rests on n = 4; see
+    "Review of PR #10" below.
 - **By patch:** patch 1's four beta windows give a slope near 1 with a downward shift, and
   patch 2's fourteen are not informative on their own. In patch 2, beta moved five of
   fourteen changed cards clearly (calibrated |z| > 2) where stable moved two.
+  - [post hoc, PR #10 review] Beta windows have a lower noise floor (within-beta τ 0.2–2.0 pp
+    against 2.44–3.35 on stable; median calibrated SE 1.5 against 2.0 pp), so clear counts
+    across branches mix effect size with noise. The slope, which carries both branches'
+    errors, is the like-for-like comparison. Judged against the stable SEs, beta's effects
+    would still be clear for 6 of 14 (multiplicative) or 3 of 14 (additive) in patch 2.
 - **Population:** part of the gap is who plays beta. Patch 1's stable effects are larger at
   high ascension (pooled band difference +2.4 pp, z 5.1). Beta offers are two-thirds A7–10.
+  [post hoc, PR #10 review] That z is calibrated by the band-difference placebos (463 pairs:
+  factor 1.73, τ 3.35 pp for patch 1). The additive version is +2.3 pp, z 3.1.
   Reweighted to beta's ascension mix, the stable effects give a slope of 0.81 [0.41, 1.24],
   consistent with the same effect.
 - **Forecast:** beta alone forecasts the stable weeks 0–3 effects worse than the patch's
   leave-one-out dose line (MAE 3.6 against 2.3 pp, difference +1.3 [+0.3, +2.3]). The 95%
   prediction intervals cover 16 of 18, which is honest. The 80% intervals cover 9 of 18 with
   the multiplicative errors, so those are overconfident.
+  - [post hoc, PR #10 review] That dose line uses the same release's stable effects (leave
+    one out within the patch), so it is a **same-release benchmark**, not a pre-release
+    forecast. Against the two pre-release forecasts added after the review, beta is no
+    worse. On patch 2 (14 tweaks), MAE is 3.60 for raw beta, 3.35 for the beta dose line
+    (slope) and 4.21 for patch 1's stable slope; neither difference from raw beta is clear.
+    The same-release benchmark is 2.22. See "Review of PR #10" below.
 - **Shake:** a branch switch shakes unchanged cards by 3.5–5.3 pp (cross-branch placebo τ).
-  The same card changes arriving within beta shake them by 0.2–1.8 pp.
+  The same card changes arriving within beta shake them by 0.2–2.0 pp (corrected after the
+  review from "0.2–1.8"; see "Review of PR #10").
 - [inferred] So V adds to R: the card changes do move the changed cards on beta, by at
   least as much as on stable. But they do not make the release shake. The shake goes with
   the release and with who is playing.
@@ -6405,7 +6423,8 @@ Reading. [inferred]
   notice: beta players noticed them.
 - **Debilitate v0.107.1 has opposite signs:** −6.3 on beta, +1.9 on stable (the stable gap is
   2.9 calibrated SEs). Triage K1 found the patch-2 line leans on it.
-- **Within beta, unchanged cards barely move** (τ 0.2–1.4 pp, as R found). **Across a branch
+- **Within beta, unchanged cards barely move** (τ 0.2–2.0 pp; corrected after the review from
+  "0.2–1.4"; R's reused units included). **Across a branch
   switch they move by 3.5–5.3 pp**, more than at either stable major update (3.35, 2.44).
   The cross-branch design compares a stable population with a beta population a few days
   apart, and almost all of that shake is population.
@@ -6445,6 +6464,9 @@ MAE against the leave-one-out dose line (17 tweaks with a line forecast; Leading
 off the line): beta 3.60 pp, naive 2.34, difference **+1.26 [+0.25, +2.34]: beta worse**.
 Second patch alone +1.38 [+0.22, +2.64]; without the v0.107.0 tweaks +1.11 [−0.17, +2.32].
 The dose-ratio variant equals the plain forecast for every kept tweak (none is revised).
+[post hoc, PR #10 review] The "naive dose line" here is fitted on the same release's stable
+effects (leave one out within the patch), so it is a **same-release benchmark**, not a
+pre-release forecast. Two pre-release forecasts are compared in "Review of PR #10" below.
 
 **c. Revised tweaks (descriptive).** Calibrated z of (stable − forecast):
 
@@ -6490,7 +6512,8 @@ Reading. [inferred]
 - **Bundle vs card-change readings of the release shake, given R part 1 [inferred]:**
   - On beta, the same card changes arrive in small batches (5–23 cards per boundary). They
     move the changed cards by as much as stable does or more, while unchanged cards stay
-    within 0.2–1.4 pp. Card changes do what card changes do, without a shake.
+    within 0.2–2.0 pp (corrected after the review from "0.2–1.4"). Card changes do what card
+    changes do, without a shake.
   - Unchanged cards shake by 2.4–3.4 pp at the stable major updates, and by 3.5–5.3 pp when
     only the population changes (cross-branch). So the shake goes with a change in who is
     playing and with the release as an event, not with the card changes.
@@ -6499,6 +6522,13 @@ Reading. [inferred]
     the same changes, shown to beta players, did not shake their other cards.
   - It does not settle it. Beta batches are smaller than a major update's 35–63 cards, and
     the cross-branch design mixes the population change with a different build.
+  - [post hoc, PR #10 review] One alternative inside "who is playing" that R part 2 can't
+    see: **lapsed players returning at a major update.** R part 2's within-player check uses
+    token holders with offers in both blocks, so a player absent from the before block who
+    comes back for the release is outside it. So are all players without a token. If
+    returners pick differently (rusty, or re-learning a changed game), the release shake
+    could be a mix shift that R's subset misses. Testable with section U's per-build token
+    data; see the token designs below.
 - **Not settled:**
   - Why stable effects are smaller: population (part of it, by the ascension reweighting),
     dilution by players who never saw the change, anticipation (players who already
@@ -6536,6 +6566,17 @@ From part 0:
     stable weeks 0–3.
   - The ascension mix differs by branch (part 0c), so ascension bands should be in both
     designs.
+- **[post hoc, PR #10 review] Returning lapsed players at the major updates** (an alternative
+  to R part 2's within-player reading, which sees only tokens playing both blocks):
+  - definition: a token with runs before the before block, none in the before block, and runs
+    in the after block. A continuing token has runs in both blocks; a new token has none
+    before the after block;
+  - counts first: the share of after-block offers from returning, continuing and new tokens,
+    per window, against the same shares at a quiet stable boundary (v0.103.2 → v0.103.3);
+  - then unchanged cards' placebo spread for returning against continuing tokens, weeks
+    0–3. If the shake sits in returners, it is a mix shift R part 2 missed;
+  - limits: token holders only (about one run in six or fewer in the second window), and
+    "lapsed" depends on how far back the per-build tables reach.
 
 ### Proposed and applied updates to SPIROMETRY.md (applied 2026-11-30)
 
@@ -6571,3 +6612,134 @@ The text is in SPIROMETRY.md; PLAN.md has the status line and decision-log entri
 - **Runtime:** part 0 74 s; part 1 29 minutes (5.5 GB); part 2 fits under 15 minutes
   (not timed exactly), tables 20 s; part 3 about 2 minutes; the gate check and the timings
   about 3 minutes; `pytest tests` about 4.5 minutes.
+
+### Review of PR #10: post hoc additions [computed, POST HOC]
+
+Everything in this subsection was computed or written after section V's results were read,
+in answer to Phil's review comments on PR #10. No rule, declared outcome or earlier table
+changes. The new tables come from `python triage/scripts/v_beta.py --posthoc`, which reads
+only saved tables (1 s) and writes `v_posthoc_forecasts.csv`, `v_posthoc_scores.csv`,
+`v_posthoc_offset.csv` and `v_posthoc_noise.csv`. The post hoc notes added to the Answer,
+part 3b and the settle list are tagged "[post hoc, PR #10 review]".
+
+**1. The pooled slope and patch 1's offset.** The pooled 0.58 [0.13, 0.97] is carried by the
+four patch-1 windows. They hold the largest beta effects (6–14 pp) and all fall below R's
+3,000-run rule. Patch 2 alone gives 0.17 [−0.24, 1.12] (already in part 3a). Patch 1's
+offset, from `v_posthoc_offset.csv`:
+
+| | Multiplicative | Additive |
+|---|---|---|
+| York intercept, all four | −3.4 pp (slope 0.97) | −3.7 pp (slope 0.99) |
+| Intercept leaving out Glitterstream / Refine Blade / Leading Strike / Memento Mori | −4.0 / −3.4 / −4.3 / −1.5 | −4.1 / −3.8 / −4.3 / −1.5 |
+| Weighted mean gap, stable − beta | −3.6 ± 1.2 pp (z −3.1) | −3.8 ± 1.8 pp (z −2.0) |
+
+Reading. [inferred]
+- Stable sits below beta in all four tweaks, by 2.8–4.5 pp each, and no single gap is clear
+  (z −1.4 to −1.9).
+- The intercept has two degrees of freedom. Leaving out Memento Mori moves it from −3.4 to
+  −1.5 (slope 0.78), so its size isn't pinned.
+- The mean gap's z treats the four as independent. They aren't: all four share
+  v0.103.2's stable release, and Glitterstream and Refine Blade share a beta boundary and a
+  character. So z −3.1 overstates.
+- "Beta above stable by about 3–4 pp in patch 1" is a description of four cards, not an
+  estimate of a constant.
+
+**2. Noise floor by branch** (`v_posthoc_noise.csv`, the 18 kept tweaks):
+
+| | Beta | Stable |
+|---|---|---|
+| Calibration | each window's placebos: factor 0.68–2.45 (floored at 1), τ 0.22–2.00 pp | factor 4.10 / 2.67, τ 3.35 / 2.44 pp |
+| Median calibrated SE, multiplicative / additive | 1.48 / 1.62 pp | 1.95 / 2.60 pp |
+| Clear (\|z\| > 2), multiplicative: all / patch 2 | 8 / 5 | 5 / 2 |
+| Clear, additive: all / patch 2 | 9 / 6 | 1 / 0 |
+| Beta effects clear if judged by the stable SEs, mult / add: all / patch 2 | 9 / 6; 5 / 3 | — |
+
+Reading. [inferred]
+- Clear counts across branches mix effect size with the noise floor. The slope, which carries
+  both branches' errors, is the like-for-like comparison.
+- With the multiplicative errors, the floor doesn't explain the gap: beta's effects would
+  stay clear at stable's SEs (9 of 18).
+- With the additive errors, about half of it is floor: 9 clear on beta, 5 at stable's SEs,
+  against 1 on stable.
+
+**3. The band difference's calibration.** Yes, it is calibrated by the band-difference
+placebos. Part 1 fits the same band model on the 463 placebo pairs, and the pooled difference
+uses that robust sd of the band-difference z as its factor (1.73 patch 1, 1.46 patch 2) and
+that τ as its additive term (3.35, 2.72 pp). Both calibrations were already reported:
++2.36 ± 0.46 (z 5.15) multiplicative and +2.32 ± 0.74 (z 3.13) additive for patch 1. The
+level-effect factors (4.10, 2.67) are not used for the difference. No change.
+
+**4. Returning lapsed players.** Added as an alternative R part 2 can't see, in the settle
+list and in the token-design list; it is testable with section U's per-build token data. Not
+computed.
+
+**5. Pre-release forecasts.** Part 3b's dose line is a same-release benchmark: it is fitted
+on the same release's stable effects, leave one out within the patch. Two pre-release
+forecasts were added:
+- **The beta dose line:** a meta-regression of the beta effect (log-odds units, beta's
+  before rate) on ln dose, with the window-calibrated SEs. It is fitted leave one out on the
+  patch's kept beta tweaks on the line. The forecast is slope × the tweak's stable dose
+  ("slope", Phil's wording), or intercept + slope × dose ("line"). It is converted to pp with
+  the stable before rate.
+- **Patch 1's stable weeks 0–3 line applied to patch 2's doses:** fitted on patch 1's 24
+  line tweaks with SE × 4.10, in the same two forms. Patch 1's weeks 0–3 end on 2026-05-07,
+  before v0.107.1 (2026-06-18).
+
+Forecast SE: the line's parameter variance at the dose plus its τ². Both lines use the
+multiplicative weights; the two calibrations differ in the stable SE. Leading Strike
+(mixed direction) is off every line, so it is left out here.
+
+Patch 2 (14 tweaks; nominal ranges 8–14 at 80%, 11–14 at 95%):
+
+| Forecast | Pre-release | MAE, pp | − raw beta [95%] | 80% mult / add | 95% mult / add |
+|---|---|---|---|---|---|
+| Raw beta | yes | 3.60 | — | 9 / 10 | 12 / 12 |
+| Same-release benchmark | no | 2.22 | −1.38 [−2.64, −0.22] | 11 / 12 | 13 / 13 |
+| Beta dose line, slope | yes | 3.35 | −0.25 [−1.26, +0.70] | 8 / 8 | 12 / 13 |
+| Beta dose line, line | yes | 4.08 | +0.48 [−0.70, +1.76] | **7** / 9 | **9** / **9** |
+| Patch 1 stable line, slope | yes | 4.21 | +0.61 [−0.58, +1.83] | 9 / 8 | 13 / 13 |
+| Patch 1 stable line, line | yes | 4.04 | +0.44 [−0.80, +1.70] | 10 / 10 | 13 / 13 |
+
+Bold: below the nominal range (overconfident).
+
+All 17 kept tweaks on the line (nominal 10–16, 14–17): raw beta 3.60; same-release benchmark
+2.34 (−1.26 [−2.34, −0.25], as part 3b); beta dose line 4.66 (slope) and 4.71 (line).
+- **Patch 1's beta line rests on 2 points per fit, not 3.** Patch 1 has four kept beta
+  tweaks, but Leading Strike is off the line, so leaving one out leaves two.
+- Each such fit is exact, with no residual check. Its forecasts are not meaningful (MAE 10.8
+  slope, 7.6 line, on 3 tweaks), and they are what pull the pooled beta-line MAE above raw
+  beta.
+- Patch 1 is not read here.
+
+Reading. [inferred]
+- **Only the same-release benchmark beats raw beta.** Among forecasts available before
+  v0.107.1's release, none is clearly better or worse than raw beta on patch 2: the beta
+  slope line is a little better (−0.25), and patch 1's stable slope is a little worse
+  (+0.61). All run above stable on average, like raw beta: mean stable − forecast is −1.1 to
+  −3.0 pp, against −1.8 for raw beta and −0.1 for the same-release benchmark.
+- **Part 3b's "beta loses to the dose line" holds only against a benchmark that already
+  knows the release's stable effects.** It says the stable release had its own, flatter
+  pattern. It does not say a pre-release forecast beats beta.
+- Coverage is honest for raw beta, both slope forms and patch 1's line on patch 2. The beta
+  "line" form is overconfident: its intercept carries beta's level into the stable forecast.
+- Fourteen tweaks; post hoc; six forecasts compared, so no single difference is a finding.
+
+**Checks.**
+- The same-release rows reproduce part 3b: MAE 2.340 against 3.595 on the 17 tweaks, and
+  the same bootstrap interval with its sign flipped.
+- The raw-beta coverage on 17 tweaks equals part 3b's on 18, less Leading Strike.
+
+**A correction found while answering (a transcription slip, no result changes).** The text
+gave the within-beta τ of unchanged cards as "0.2–1.4 pp" (part 2's reading and the settle
+list) and "0.2–1.8 pp" (the Answer). `v_beta_placebo_units.csv` gives **0.22–2.00 pp** over
+the 15 beta-window units: patch 1's three new units are 0.22–1.20, and R's reused patch-2 units
+are 0.57–2.00, with necrobinder v0.106.0 → v0.107.0 the 2.00. The text, SPIROMETRY.md and
+PLAN.md now say 0.2–2.0. The top of the range is near stable patch 2's 2.44, so "beta barely
+shakes" holds for most beta windows, not all.
+
+**Privacy.** The four new tables pass the same check as the other 18 (22 clean). They hold
+card-patch ids, patch, forecast labels and numbers only.
+
+**Files added by the review:** `triage/out_final/v_posthoc_forecasts.csv`,
+`v_posthoc_scores.csv`, `v_posthoc_offset.csv`, `v_posthoc_noise.csv`; edits to
+`triage/scripts/v_beta.py` (the `--posthoc` option), this section, SPIROMETRY.md and PLAN.md.

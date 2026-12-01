@@ -1,0 +1,13 @@
+what,calibration,left_out,n,value_pp,se_pp,z,slope
+"weighted mean gap, stable - beta",mult,,4,-3.6434673384183722,1.1805875328916768,-3.086147563742462,
+"York intercept, leave one out",mult,GLITTERSTREAM@v0.103.2/patch,3,-3.961988180595893,,,0.9894293053168055
+"York intercept, leave one out",mult,REFINE_BLADE@v0.103.2/patch,3,-3.4256093055889005,,,0.9632865569701164
+"York intercept, leave one out",mult,LEADING_STRIKE@v0.103.2/patch,3,-4.272583281923749,,,1.152614322615133
+"York intercept, leave one out",mult,MEMENTO_MORI@v0.103.2/patch,3,-1.5078880577861293,,,0.7766499483405978
+"York intercept, all four",mult,,4,-3.3714556628745007,,,0.964776782274333
+"weighted mean gap, stable - beta",add,,4,-3.7582113981563015,1.8361404157080194,-2.046799561735657,
+"York intercept, leave one out",add,GLITTERSTREAM@v0.103.2/patch,3,-4.11045412258622,,,1.0010913263285428
+"York intercept, leave one out",add,REFINE_BLADE@v0.103.2/patch,3,-3.755881620794172,,,0.9851988739714743
+"York intercept, leave one out",add,LEADING_STRIKE@v0.103.2/patch,3,-4.34655040784811,,,1.1576641494563784
+"York intercept, leave one out",add,MEMENTO_MORI@v0.103.2/patch,3,-1.5371863496472806,,,0.7790154962656685
+"York intercept, all four",add,,4,-3.686780025268913,,,0.9899686424795253

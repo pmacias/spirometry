@@ -1,0 +1,4 @@
+patch,n,beta_median_se_mult_pp,stable_median_se_mult_pp,beta_median_se_add_pp,stable_median_se_add_pp,beta_factor_range,beta_tau_range_pp,stable_factor,stable_tau_pp,beta_clear_mult,stable_clear_mult,beta_clear_at_stable_se,beta_clear_add,stable_clear_add,beta_clear_at_stable_se_add
+first,4,1.3845300073896627,1.8630010464429576,1.397766692435582,3.3806783131601628,1.16-1.60,0.22-1.20,4.1,3.35,3,3,3,3,1,2
+second,14,1.522945750226869,2.1682428998406595,1.6184673679019617,2.57206352700576,0.68-2.45,0.57-2.00,2.67,2.44,5,2,6,6,0,3
+both,18,1.4761985021604946,1.9541222697664153,1.6184673679019617,2.5950450440204054,0.68-2.45,0.22-2.00,,,8,5,9,9,1,5

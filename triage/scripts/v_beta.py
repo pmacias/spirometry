@@ -14,6 +14,7 @@ part 0's counts and before any fit.
     python triage/scripts/v_beta.py --part 2            # beta effects of the repeated changes
     python triage/scripts/v_beta.py --part 3            # beta against stable (saved fits only)
     python triage/scripts/v_beta.py --part 1 --analyze  # tables from the saved fits only
+    python triage/scripts/v_beta.py --posthoc           # POST HOC (PR #10 review): v_posthoc_*.csv
 
 Fits are appended to triage/out_final/v_*_fits.csv as each window finishes and a rerun skips
 what is there. Delete a fits file to redo it.
@@ -953,6 +954,168 @@ def part3(inv):
             per)
 
 
+# ------------------------------------------------------- post hoc (Phil's PR #10 review)
+# POST HOC: computed after the results were read, in answer to review comments. Nothing here
+# changes a rule, a declared outcome or any table above; it writes only v_posthoc_*.csv.
+
+def _line(y, se, x):
+    """Meta-regression of y on [1, x] (common.fit): coefficients, covariance, tau2."""
+    from common import fit as meta_fit
+    X = np.column_stack([np.ones(len(x)), np.asarray(x, float)])
+    b, cov, tau2, _, _ = meta_fit(y, se, X)
+    return b, cov, tau2
+
+
+def posthoc_forecasts(inv):
+    """Four forecasts of each kept tweak's stable weeks 0-3 effect (pp):
+    raw beta; the same-release benchmark (the patch's stable dose line, leave one out,
+    = part 3b's naive line); the beta dose line (leave one out on the patch's beta tweaks);
+    patch 1's stable dose line applied to patch 2's doses. Lines are fitted in log-odds
+    units (beta / p(1-p), p the block's treated rate before) with multiplicative-calibrated
+    SEs and converted back with the stable before rate, as part 3b. 'slope' forecasts use
+    slope x dose (the reviewer's wording); 'line' forecasts add the intercept.
+    Forecast variance: the line's parameter variance at the dose plus its tau2 (0 for raw
+    beta: its own calibrated SE instead)."""
+    from common import all_tweaks, on_line
+    h = on_line(all_tweaks("h3"))
+    p2 = pd.read_csv(f"{OUT}/v_beta_estimates.csv")
+    bw = p2[p2.design == "beta"].set_index("card_patch_id")
+    fits = Store("v_beta_fits", P2_COLS).read()
+    fits = fits[(fits.pseudo_card.fillna("") == "") & (fits.design == "beta")]
+    bw["rate_before_beta"] = fits.set_index("card_patch_id").rate_before.reindex(bw.index)
+    bw["x"] = h.x.reindex(bw.index)
+    pb = bw.rate_before_beta * (1 - bw.rate_before_beta)
+    bw["beta_lo"] = bw.beta / 100 / pb
+    bw["se_lo_mult"] = bw.se_mult / 100 / pb
+    rows = []
+    p1 = h[h.patch == "first"]
+    b1, cov1, tau1 = _line(p1.beta_lo, p1.se_lo * q.FACTORS["first"], p1.x)
+    for cp, t in bw.iterrows():
+        ps = h.treated_rate_before.get(cp, np.nan)
+        k = 100 * ps * (1 - ps)
+        base = dict(card_patch_id=cp, patch=t.patch, x=t.x, stable_beta_pp=t.stable_beta_pp,
+                    stable_se_mult=t.stable_se_mult, stable_se_add=t.stable_se_add)
+        rows.append(dict(base, forecast="raw beta", pre_release=True, n_fit=np.nan,
+                         forecast_pp=t.beta, forecast_se_mult=t.se_mult, forecast_se_add=t.se_add))
+        if pd.isna(t.x):
+            continue
+        # same-release benchmark: the patch's stable line, leave one out (part 3b's naive)
+        g = h[(h.patch == t.patch) & (h.index != cp)]
+        b, cov, tau2 = _line(g.beta_lo, g.se_lo * q.FACTORS[t.patch], g.x)
+        v = np.array([1.0, t.x])
+        rows.append(dict(base, forecast="same-release benchmark (stable line, leave one out)",
+                         pre_release=False, n_fit=len(g), forecast_pp=k * (v @ b),
+                         forecast_se_mult=k * np.sqrt(v @ cov @ v + tau2)))
+        # beta dose line, leave one out on the patch's kept beta tweaks on the line
+        g = bw[(bw.patch == t.patch) & (bw.index != cp) & bw.x.notna()]
+        b, cov, tau2 = _line(g.beta_lo, g.se_lo_mult, g.x)
+        for kind, val, var in (("slope", b[1] * t.x, t.x ** 2 * cov[1, 1]),
+                               ("line", v @ b, v @ cov @ v)):
+            rows.append(dict(base, forecast=f"beta dose line ({kind}, leave one out)",
+                             pre_release=True, n_fit=len(g), forecast_pp=k * val,
+                             forecast_se_mult=k * np.sqrt(var + tau2)))
+        if t.patch == "second":
+            for kind, val, var in (("slope", b1[1] * t.x, t.x ** 2 * cov1[1, 1]),
+                                   ("line", v @ b1, v @ cov1 @ v)):
+                rows.append(dict(base, forecast=f"patch 1 stable line on patch 2 doses ({kind})",
+                                 pre_release=True, n_fit=len(p1), forecast_pp=k * val,
+                                 forecast_se_mult=k * np.sqrt(var + tau1)))
+    d = pd.DataFrame(rows)
+    d["forecast_se_add"] = d.forecast_se_add.fillna(d.forecast_se_mult)
+    d["error_pp"] = d.stable_beta_pp - d.forecast_pp
+    for err in ("mult", "add"):
+        d[f"z_gap_{err}"] = d.error_pp / np.sqrt(d[f"forecast_se_{err}"] ** 2
+                                                 + d[f"stable_se_{err}"] ** 2)
+    return d
+
+
+def posthoc_scores(d):
+    """MAE (and its difference from raw beta on the same tweaks, tweak bootstrap) and 80/95%
+    coverage of each forecast, per set. Sets: tweaks with every forecast in the set."""
+    from scipy import stats
+    out = []
+    sets = {"all kept on the line (17)": d.patch.notna(), "first (3 on the line)": d.patch == "first",
+            "second (14)": d.patch == "second"}
+    for label, m in sets.items():
+        s = d[m]
+        has_x = s.groupby("card_patch_id").forecast.transform("size") > 1
+        s = s[has_x]
+        raw = s[s.forecast == "raw beta"].set_index("card_patch_id").error_pp.abs()
+        for name, g in s.groupby("forecast", sort=False):
+            g = g.set_index("card_patch_id")
+            e = g.error_pp.abs()
+            r_ = raw.reindex(e.index).to_numpy()
+            rng = np.random.default_rng(q.BOOT_SEED)
+            bt = [np.mean(e.to_numpy()[i] - r_[i]) for i in
+                  (rng.integers(0, len(e), len(e)) for _ in range(q.N_BOOT))]
+            lo, hi = q.pct(bt) if name != "raw beta" else (np.nan, np.nan)
+            row = dict(set=label, forecast=name, pre_release=bool(g.pre_release.iloc[0]),
+                       n=len(g), n_fit_per_line=g.n_fit.min(), mae_pp=e.mean(),
+                       diff_from_raw_beta_pp=e.mean() - raw.reindex(e.index).mean(),
+                       diff_lo=lo, diff_hi=hi)
+            for err in ("mult", "add"):
+                for lvl in (0.80, 0.95):
+                    z = stats.norm.ppf(0.5 + lvl / 2)
+                    kk = int((g[f"z_gap_{err}"].abs() <= z).sum())
+                    a, b = stats.binom.ppf([0.025, 0.975], len(g), lvl)
+                    row[f"cover{int(lvl * 100)}_{err}"] = kk
+                    row[f"cover{int(lvl * 100)}_{err}_reading"] = (
+                        "honest" if a <= kk <= b else "overconfident" if kk < a else "too wide")
+            row["nominal80"] = "-".join(str(int(v)) for v in stats.binom.ppf([0.025, 0.975], len(g), 0.8))
+            row["nominal95"] = "-".join(str(int(v)) for v in stats.binom.ppf([0.025, 0.975], len(g), 0.95))
+            out.append(row)
+    return pd.DataFrame(out)
+
+
+def posthoc_offset():
+    """Patch 1's -3.4 pp intercept (4 points): the weighted mean gap (stable - beta), each
+    gap's calibrated z, and the York intercept and slope leaving out each tweak."""
+    p2 = pd.read_csv(f"{OUT}/v_beta_estimates.csv")
+    d = p2[(p2.design == "beta") & (p2.patch == "first")].reset_index(drop=True)
+    rows = []
+    for err in ("mult", "add"):
+        s = np.sqrt(d[f"se_{err}"] ** 2 + d[f"stable_se_{err}"] ** 2)
+        gap = d.stable_beta_pp - d.beta
+        est, se = pool(gap, s)
+        rows.append(dict(what="weighted mean gap, stable - beta", calibration=err, left_out="",
+                         n=len(d), value_pp=est, se_pp=se, z=est / se, slope=np.nan))
+        for i in range(len(d)):
+            g = d.drop(index=i)
+            b, a = york(g.beta, g.stable_beta_pp, g[f"se_{err}"], g[f"stable_se_{err}"])
+            rows.append(dict(what="York intercept, leave one out", calibration=err,
+                             left_out=d.card_patch_id[i], n=len(g), value_pp=a, se_pp=np.nan,
+                             z=np.nan, slope=b))
+        b, a = york(d.beta, d.stable_beta_pp, d[f"se_{err}"], d[f"stable_se_{err}"])
+        rows.append(dict(what="York intercept, all four", calibration=err, left_out="", n=len(d),
+                         value_pp=a, se_pp=np.nan, z=np.nan, slope=b))
+    return pd.DataFrame(rows)
+
+
+def posthoc_noise():
+    """Noise floor by branch for the 18 kept tweaks: median calibrated SEs (pp), the
+    calibration used, and the clear counts."""
+    p2 = pd.read_csv(f"{OUT}/v_beta_estimates.csv")
+    d = p2[p2.design == "beta"]
+    rows = []
+    for patch, g in list(d.groupby("patch")) + [("both", d)]:
+        rows.append(dict(patch=patch, n=len(g),
+                         beta_median_se_mult_pp=g.se_mult.median(),
+                         stable_median_se_mult_pp=g.stable_se_mult.median(),
+                         beta_median_se_add_pp=g.se_add.median(),
+                         stable_median_se_add_pp=g.stable_se_add.median(),
+                         beta_factor_range=f"{g.factor.min():.2f}-{g.factor.max():.2f}",
+                         beta_tau_range_pp=f"{g.tau_pp.min():.2f}-{g.tau_pp.max():.2f}",
+                         stable_factor=q.FACTORS.get(patch, np.nan),
+                         stable_tau_pp=TAU_Q.get(patch, np.nan),
+                         beta_clear_mult=int((g.beta.abs() > 2 * g.se_mult).sum()),
+                         stable_clear_mult=int((g.stable_beta_pp.abs() > 2 * g.stable_se_mult).sum()),
+                         beta_clear_at_stable_se=int((g.beta.abs() > 2 * g.stable_se_mult).sum()),
+                         beta_clear_add=int((g.beta.abs() > 2 * g.se_add).sum()),
+                         stable_clear_add=int((g.stable_beta_pp.abs() > 2 * g.stable_se_add).sum()),
+                         beta_clear_at_stable_se_add=int((g.beta.abs() > 2 * g.stable_se_add).sum())))
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------------------- privacy check
 
 BAD_COLUMN = ("uploader", "player", "run_key", "run_hash", "screen_id", "hash", "steam",
@@ -1014,7 +1177,9 @@ def part0(con):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--part", type=int, choices=(0, 1, 2, 3), action="append", required=True)
+    ap.add_argument("--part", type=int, choices=(0, 1, 2, 3), action="append")
+    ap.add_argument("--posthoc", action="store_true",
+                    help="post hoc tables for the PR #10 review (saved tables only)")
     ap.add_argument("--time", action="store_true")
     ap.add_argument("--analyze", action="store_true")
     ap.add_argument("--gate", action="store_true", help="part 2: refit 2 of R's placebo fits")
@@ -1022,6 +1187,17 @@ if __name__ == "__main__":
     T0 = time.time()
     pd.set_option("display.width", 250, "display.max_columns", 60, "display.max_rows", 400,
                   "display.max_colwidth", 70, "display.float_format", "{:.3f}".format)
+    if args.posthoc:                      # POST HOC (PR #10 review): saved tables only
+        FC = posthoc_forecasts(pd.read_csv(f"{OUT}/v_inventory.csv").set_index("card_patch_id"))
+        for t, name in ((FC, "v_posthoc_forecasts"), (posthoc_scores(FC), "v_posthoc_scores"),
+                        (posthoc_offset(), "v_posthoc_offset"), (posthoc_noise(), "v_posthoc_noise")):
+            save(t, name)
+            show(name, t)
+        if not args.part:
+            privacy()
+            raise SystemExit(f"done in {time.time() - T0:.0f} s")
+    if not args.part:
+        raise SystemExit("give --part or --posthoc")
     db.use_derived_colors()
     con = db.connect()
     if 0 in args.part:

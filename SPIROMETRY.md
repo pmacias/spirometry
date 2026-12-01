@@ -1553,11 +1553,17 @@ before/after.
 the 20 patch 1–2 tweaks that have a beta-only before block (18 kept; the other 23 first
 appeared on the first beta after a stable release and can only be compared across branches).
 Beta effects are larger than stable weeks 0–3 effects: stable ≈ 0.58 × beta
-[0.13, 0.97] (errors in both, calibrated). The interval holds 1 (0.81 [0.41, 1.24]) once the
+[0.13, 0.97] (errors in both, calibrated). That pooled slope is carried by patch 1's four
+beta windows (largest effects, each below R's 3,000-run rule): patch 2 alone gives 0.17
+[−0.24, 1.12], not informative, and patch 1's offset (stable about 3.4 pp below beta) rests
+on four tweaks. The interval holds 1 (0.81 [0.41, 1.24]) once the
 stable effects are reweighted to beta's ascension mix: beta offers are about two-thirds A7–10
 against a third on stable, and patch 1's effects are larger at high ascension (+2.4 pp,
 z 5.1). As a forecast of the stable effect, the beta effect does worse than the patch's dose
-line (MAE 3.6 against 2.3 pp). Unchanged cards move 0.2–1.4 pp (τ) within beta and 3.5–5.3
+line (MAE 3.6 against 2.3 pp), but that line uses the same release's stable effects, so it is
+a same-release benchmark. Against pre-release forecasts (the beta dose line, or patch 1's
+stable slope applied to patch 2), beta is no worse on patch 2 (post hoc, after review).
+Unchanged cards move 0.2–2.0 pp (τ) within beta and 3.5–5.3
 pp across a branch switch, so a cross-branch before/after is not usable as a card estimate.
 Not yet verified beyond triage.
 
@@ -1868,7 +1874,7 @@ close to randomized. That supports:
    The game's first two weeks sit well above the fit. Beta builds, exploratory (triage V,
    final tables): on beta the same card changes move the changed cards as much as on stable
    or more (pooled slope of stable on beta 0.58 [0.13, 0.97]), while unchanged cards move
-   0.2–1.4 pp (τ); a branch switch alone moves them 3.5–5.3 pp. So the card changes act
+   0.2–2.0 pp (τ); a branch switch alone moves them 3.5–5.3 pp. So the card changes act
    without a shake, and the shake goes with the release and who is playing. That favours
    the bundle reading over re-evaluation in proportion to changes (inferred; beta batches
    are 5–23 cards against 35–63 at a major update). Not yet verified.

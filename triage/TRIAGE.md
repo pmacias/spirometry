@@ -6743,3 +6743,101 @@ card-patch ids, patch, forecast labels and numbers only.
 **Files added by the review:** `triage/out_final/v_posthoc_forecasts.csv`,
 `v_posthoc_scores.csv`, `v_posthoc_offset.csv`, `v_posthoc_noise.csv`; edits to
 `triage/scripts/v_beta.py` (the `--posthoc` option), this section, SPIROMETRY.md and PLAN.md.
+
+---
+
+## W. Diagnostic dashboard — TOOLING
+
+**TOOLING.** No fits, no resampling, no new estimates. Phil asked for the Streamlit dashboard
+(`dashboard/`) to become a diagnostic dashboard for his own exploration, showing the
+calibrated patch effects, the placebo spread, where the release shake lives and the
+beta-vs-stable comparison, from tables already committed. Every number on a page comes from
+a committed table or is simple arithmetic on one (a ratio, a count, a median, a sum); each
+page names its tables. Readings from this file appear only in labelled boxes, quoted verbatim
+with their section and tag (a test checks each quote is here). Names: MP1 = v0.103.2,
+MP2 = v0.107.1, BP1–BP8 = the beta builds with card changes (SPIROMETRY.md, "Naming").
+
+**Gate, before any page was built [computed].** `dashboard/diag_data.py`'s `gate()` against
+the numbers the docs print, compared as printed (`tests/test_dashboard.py`):
+
+| Check | Source | Expected | Got |
+|---|---|---|---|
+| Calibrated weeks 0–3 clear count, MP1 / MP2 | `results/pick_rate_did.csv`, `clearly_nonzero_h_cal` | 13 of 26 / 2 of 17 | 13 of 26 / 2 of 17 |
+| Calibration factors | `export.PLACEBO_FACTORS_H3` | 4.10 / 2.67 | 4.10 / 2.67 |
+| Stable τ, pp | `q_tau.csv`, all pairs, pp | 3.35 / 2.44 | 3.35 / 2.44 |
+| Placebo pairs | `s_placebo_z.csv` | 463 (217 + 246) | 463 (217 + 246) |
+| Pooled York slope, beta vs stable | `v_slope.csv`, all kept, mult, intercept | 0.58 [0.13, 0.97] | 0.58 [0.13, 0.97] |
+| Fake-patch slope, 1,873-page run | section I (quoted) | +0.05 ± 0.18 | quote found |
+| Fake-patch slope, final tables | SPIROMETRY.md, open question 10 (quoted) | −0.01 ± 0.18 | quote found |
+| Clear fake effects, raw / ÷ 2.67 | `i_fake_patch.csv`, weeks 0–3 | 7 of 14 / 1 of 14 | 7 of 14 / 1 of 14 |
+
+All pass. The fake-patch slope is a random-effects meta-regression (τ² 0.015 in I), not a
+plain weighted fit, so it is quoted rather than recomputed. Phil's call: the page shows the
+final-table value (−0.01 ± 0.18; 7 of 14 raw, 1 of 14 at factor 2.67, against 6.4 and 0.9
+predicted by MP2's placebo spread, share × 14), and the 1,873-page value (+0.05 ± 0.18; 6 and
+2 of 14 at factor 2.09) goes in the page's "How to read this" box as the earlier run.
+Rebuilt from the raw columns, the scorecard's counts also match the docs: 13 / 2
+(multiplicative), 8 / 0 (additive, as in S), 21 / 8 (raw).
+
+**What each page reads.**
+
+| Page | Tables | Arithmetic on the page |
+|---|---|---|
+| Patch scorecard (landing) | `pick_rate_did.csv`, `q_tau.csv`, factors | z under the chosen interval, counts, median |
+| What nothing looks like | `s_placebo_z.csv`, `pick_rate_did.csv`, `q_tau.csv` | robust sd, shares past ±2 |
+| Where the shake lives | `v_beta_placebo_boundaries.csv`, `v_beta_placebo_units.csv`, `r_unit_tau.csv` (open beta units), `q_tau.csv`, `r_posthoc_boundary.csv`, `i_fake_patch.csv`, `s_placebo_z.csv`, `v_counts.csv` | runs per block summed over characters; fake-patch counts and predictions |
+| Dose-response | `pick_rate_did.csv`, `dose_response.csv`, `q_tau.csv` | calibrated SEs, weights 1/(SE² + τ²) |
+| Beta vs stable | `v_beta_estimates.csv`, `v_slope.csv`, `v_inventory.csv`, `v_beta_placebo_boundaries.csv`, `reference/builds.csv` | counts, medians (per-BP table) |
+| Who's playing | `v_ascension.csv` | shares summed within a band |
+| Weekly effects | `weekly.csv`, `pick_rate_did.csv` | signs, medians by week |
+| One card | `pick_rate_did.csv`, `weekly.csv`, `flags.csv`, `robustness.csv`, `q_tau.csv`, `v_beta_estimates.csv`, `v_band_effects.csv`, `i_fake_patch.csv` | calibrated bands |
+| Anticipation | `anticipation.csv` | none (unchanged page) |
+| About | `meta.json`, `builds.csv`, every table (gate, seal) | none |
+
+On "Where the shake lives" the stable major updates appear in both designs, labelled: Q's
+(the calibration's placebos: whole before build against the after build's weeks 0–3; 3.35 and
+2.44 pp) and R part 1's 21-day blocks (3.17 and 2.20 pp), so the fake patch, which only R has
+(2.69 pp), is compared like for like.
+
+**Seal and privacy [computed].** Every loaded table is filtered: a row whose text names a
+build after v0.107.1 is dropped, then `blind.assert_open` runs on every text cell. Dropped:
+13 of 53 rows of `r_unit_tau.csv` (the v0.107.0 → v0.108.0 and later beta boundaries), 3 of
+11 of `r_posthoc_boundary.csv`, 6 of 28 of `reference/builds.csv`; nothing elsewhere. No
+loaded table has a column named like token, uploader, player, run_key, hash, seed or steam
+(tested).
+
+**Left out, and why.**
+- No figures saved, no deployment (PLAN release checklist).
+- The dose-response line is the committed `dose_response.csv` fit (clustered weights); a
+  calibrated refit would be a new estimate. The page says so and points to section C.
+- With the raw clustered interval, beta vs stable draws the multiplicative York line:
+  `v_slope.csv` has no raw fit. The reweighted-to-beta line is drawn over the plain stable
+  points, since the reweighted points are not in a committed table.
+- The quiet stable boundaries before MP1 (v0.98.x → v0.99.1, in `r_posthoc_boundary.csv`)
+  are not on the shake chart; the request named the kinds to show.
+- Within-beta per-character units come from `r_unit_tau.csv` only (patch-2 boundaries); the
+  patch-1 beta units are single-unit boundaries and already appear as boundary rows.
+- Weekly gaps stay clustered (sampling error only, not placebo-tested), as on the site.
+
+**Tests and timing.**
+- `tests/test_dashboard.py`: 25 tests. The gate; all ten pages under AppTest on the real
+  tables (each page function run on its own, since AppTest can't switch st.navigation
+  pages); the seven pages that read `results/` on `results_sample/`; the app's landing page;
+  a missing table disabling a page with a message naming it; no sealed build in any loaded
+  or derived frame; privacy; quotes verbatim; naming. All pass.
+- Full `pytest tests`: 356 passed, 7 skipped, 28 failed and 20 errors. The 48 are all
+  `PermissionError` on `reference/raw/` reads in the sandbox, the same set as after U and V.
+  The sandbox also denies reading `.spirometry_salt`, which pytest's collection now trips
+  on at the repo root, so the suite was run through a symlinked copy of the repo outside it
+  (salt and snapshot left out).
+- Cold start on the real tables (AppTest, fresh process): imports 0.16 s, landing page 1.2 s,
+  1.3 s to first render; each other page's first render 0.1–0.2 s. `streamlit run` itself
+  could not start in the sandbox (binding a port is not permitted), so the browser timing is
+  Phil's to take.
+- Git was not touched, as instructed: files written only.
+
+**Files.** New: `dashboard/diag_data.py`, `dashboard/views.py`. Changed: `dashboard/app.py`
+(thin navigation; pages moved to views.py), `dashboard/charts.py` (seven new charts),
+`tests/test_dashboard.py`, `README.md`, `SPIROMETRY.md` (Naming; dashboard line), `PLAN.md`
+(phase 6 status, decision log), this section.
+

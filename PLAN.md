@@ -386,11 +386,17 @@ instructed). Next: Phil reviews the section.*
 
 ### 6. Metric and dashboard
 Selection-corrected card strength metric; dashboard (Streamlit or Observable, undecided).
-*Status: results export and Streamlit skeleton built (CC, PR): `dashboard/app.py` (Overview
-forest plot, Dose-response, Card, Anticipation, About) reads `results/`, else the synthetic
-`results_sample/` with a SAMPLE DATA banner. Local only; no deployment until the release
-checklist (Next up 12) is done. Not yet run on the real export. The strength metric is not
-started. Not planned for field guide v2 (future work).*
+*Status: results export and Streamlit dashboard built (CC). Triage W (2026-12-01): the
+dashboard is now a diagnostic dashboard for Phil's exploration, on `results/` (else the
+synthetic `results_sample/`, with a SAMPLE DATA banner) and the committed
+`triage/out_final/` tables: Patch scorecard (landing; calibrated multiplicative / additive /
+raw intervals), What nothing looks like (placebo z), Where the shake lives (placebo τ by kind
+of boundary), Dose-response (calibrated), Beta vs stable, Who's playing (ascension), Weekly
+effects, One card, Anticipation, About. No fits; gate passed (TRIAGE.md W); every page runs
+under AppTest on the real tables. Visual QA done (2026-12-01): `scripts/dashboard_snapshots.py`
+renders every chart at every widget setting (363 PNGs) and each was checked by eye. Local only; no deployment until the release checklist (Next
+up 12) is done. The strength metric is not started. Not planned for field guide v2 (future
+work).*
 
 ### 7. Write-up
 Field guide v2: a personal study guide (PDF) that teaches the statistics through the project's
@@ -1780,3 +1786,22 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   primary; the naive forecast is the patch's leave-one-out dose line with its intercept.
 - Cross-branch before/after comparisons (stable build against the first beta) are not used as
   card estimates (triage V): unchanged cards move 3.5–5.3 pp (τ) across a branch switch.
+- Diagnostic dashboard (triage W, 2026-12-01; CC's choices): pages read only committed
+  tables (`results/`, `triage/out_final/`) and do simple arithmetic on them; no fits or
+  resampling. Rows naming a sealed build are dropped on load (`dashboard/diag_data.py`) and
+  asserted gone. Names MP1/MP2 and BP1–BP8 (SPIROMETRY.md, "Naming"). Chart intervals are
+  ± 2 of the chosen SE, so a bar clears 0 exactly when the tweak is clear (|z| > 2), as the
+  site's forest plot. "Toward the change" counts and medians use the export's
+  `toward_change` set (mixed-direction and upgrade-only out); mixed tweaks are drawn with
+  their raw sign and marked. The fake-patch slope is quoted, not recomputed: the final-table
+  value (−0.01 ± 0.18) on the page, the 1,873-page value (+0.05 ± 0.18) in its reading
+  notes. TRIAGE readings appear only in labelled, verbatim quote boxes (tested).
+- Dashboard visual QA (triage W, 2026-12-01; CC's choices): the axis of the scorecard and of
+  the weekly chart leaves out rows whose interval is more than 4 times the median width
+  (`charts.robust_limit`). Those bars are clipped at the axis and marked off-scale with their
+  true end (scorecard: Serpent Form, plus Royalties under raw and multiplicative SEs).
+  Beta vs stable: no York line under raw clustered SEs (`v_slope.csv` has no raw fit). With
+  the reweighted line the points are hidden, because the reweighted points aren't in a
+  committed table. Filled vs open dots are legend entries (open = ring-shaped symbol).
+  Point labels on beta vs stable are drawn only where they don't overlap; the rest show on
+  hover.

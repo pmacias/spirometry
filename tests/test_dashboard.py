@@ -1,7 +1,9 @@
-"""The dashboard's default page (Overview) runs without an exception on the committed sample
-tables (results_sample/, whatever results/ holds) and shows the SAMPLE DATA banner.
-Streamlit's AppTest can't switch to st.navigation pages defined as functions, so the other
-pages were checked in a browser. Skipped without the dashboard extra."""
+"""The dashboard (section W): the gate, every page on the real committed tables and on
+results_sample/, the seal on builds after v0.107.1, privacy, and the quoted readings.
+
+Streamlit's AppTest can't switch to st.navigation pages defined as functions, so each page
+function in dashboard/views.py is run on its own (a two-line script that imports views and
+calls it). Skipped without the dashboard extra."""
 import importlib
 import pathlib
 import sys
@@ -13,19 +15,174 @@ pytest.importorskip("altair")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-APP = ROOT / "dashboard" / "app.py"
+DASH = ROOT / "dashboard"
+APP = DASH / "app.py"
+sys.path.insert(0, str(DASH))
+import diag_data as dd  # noqa: E402
+import views  # noqa: E402
+
+PAGES = [u for _, _, u in views.PAGES]
+USES_RESULTS = {"scorecard", "placebo", "dose-response", "weekly", "card", "anticipation",
+                "about"}
 
 
-def test_overview_runs_on_sample(monkeypatch, tmp_path):
-    monkeypatch.syspath_prepend(str(APP.parent))
-    # The app reads results/ when it holds an export, so point that at an empty folder. AppTest
-    # runs in this process: the app's `import data` gets this same module.
-    monkeypatch.setattr(importlib.import_module("data"), "RESULTS", tmp_path)
+@pytest.fixture
+def app_env(monkeypatch):
+    monkeypatch.syspath_prepend(str(DASH))
     # Streamlit's script runner replaces __main__ with the app and leaves it there; undo that,
-    # or spawned workers in later tests (test_runs.py) re-run app.py and can't import charts.
+    # or spawned workers in later tests (test_runs.py) re-run the app and can't import charts.
     monkeypatch.setitem(sys.modules, "__main__", sys.modules["__main__"])
-    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    return monkeypatch
+
+
+def run_page(url):
+    script = ("import views\n"
+              f"dict((u, f) for f, _, u in views.PAGES)[{url!r}]()\n")
+    return AppTest.from_string(script, default_timeout=120).run()
+
+
+# ---------------------------------------------------------------------------- gate
+
+def test_gate_reproduces_quoted_numbers():
+    g = dd.gate()
+    names = {r["check"] for r in g}
+    assert len(g) == 9, names
+    bad = [r for r in g if not r["ok"]]
+    assert not bad, bad
+
+
+# ----------------------------------------------------------------------- pages
+
+@pytest.mark.parametrize("url", PAGES)
+def test_page_renders_on_real_tables(app_env, url):
+    at = run_page(url)
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.title, "page has no title"
+    assert not any("SAMPLE DATA" in w.value for w in at.warning)
+    assert not any("is missing" in w.value for w in at.warning)
+
+
+@pytest.mark.parametrize("url", sorted(USES_RESULTS))
+def test_page_renders_on_sample(app_env, tmp_path, url):
+    # data.load() reads results/ when it holds an export, so point that at an empty folder.
+    app_env.setattr(importlib.import_module("data"), "RESULTS", tmp_path)
+    at = run_page(url)
     assert not at.exception, [e.value for e in at.exception]
     assert any("SAMPLE DATA" in w.value for w in at.warning)
-    assert at.title[0].value == "Pick-rate change per tweak"
+
+
+def test_app_landing_page_on_sample(app_env, tmp_path):
+    app_env.setattr(importlib.import_module("data"), "RESULTS", tmp_path)
+    at = AppTest.from_file(str(APP), default_timeout=120).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.title[0].value == "Patch scorecard"
     assert any("results_sample" in c.value for c in at.sidebar.caption)
+
+
+def test_missing_table_disables_page(app_env, tmp_path):
+    app_env.setitem(dd.TABLES, "v_ascension", tmp_path / "nope.csv")
+    at = run_page("ascension")
+    assert not at.exception
+    assert any("v_ascension" in w.value or "nope.csv" in w.value for w in at.warning)
+
+
+# ------------------------------------------------------------------ seal, privacy
+
+def _frames():
+    out = {n: dd.load(n) for n in dd.TABLES if dd.available(n)}
+    out["shake_rows"] = dd.shake_rows(with_units=True)
+    out["ascension"] = dd.ascension_shares(levels=True)
+    out["bp_table"] = dd.bp_table()
+    for interval in dd.INTERVALS:
+        out[f"beta_vs_stable {interval}"] = dd.beta_vs_stable(interval, include_cross=True)
+    return out
+
+
+def test_no_sealed_build_in_any_loaded_frame():
+    for name, df in _frames().items():
+        assert not dd.sealed_rows(df).any(), name
+        dd.assert_open_frame(df, name)
+    # the seal actually bites where the raw tables hold sealed builds
+    assert dd.sealed_dropped("r_unit_tau") > 0
+
+
+def test_sealed_rows_are_dropped():
+    import pandas as pd
+    df = pd.DataFrame({"boundary": ["v0.104.0 -> v0.105.0", "v0.107.0 -> v0.108.0"],
+                       "x": [1, 2]})
+    assert dd.sealed_rows(df).tolist() == [False, True]
+
+
+def test_privacy_no_identifier_columns():
+    for name, df in _frames().items():
+        bad = [c for c in df.columns if dd.PRIVACY.search(str(c))]
+        assert not bad, (name, bad)
+
+
+# ------------------------------------------------------------------ docs, naming
+
+def test_quotes_are_verbatim():
+    for key, (doc, *_ , text) in views.QUOTES.items():
+        assert dd.quoted(text, dd.ROOT / ("triage/TRIAGE.md" if doc == "TRIAGE.md" else doc)), key
+
+
+def test_naming():
+    assert dd.boundary_name("v0.104.0 -> v0.105.0 (+v0.105.1)") == "BP5 → BP6"
+    assert dd.boundary_name("v0.99.1 -> v0.100.0") == "v0.99.1 → BP1"
+    assert dd.boundary_name("v0.103.2 -> v0.103.3") == "MP1 → v0.103.3"
+    assert [dd.patch_name(p) for p in ["first", "second"]] == ["MP1", "MP2"]
+    t = dd.naming_table().set_index("name")
+    assert t.loc["MP1", "date"] == "2026-04-16" and t.loc["MP2", "date"] == "2026-06-18"
+    assert t.loc["BP8", "date"] == "2026-06-04"
+
+
+# ------------------------------------------------------------- chart QA (section W)
+
+def _marks(spec):
+    """Every mark type in a chart spec (layers and concats flattened)."""
+    out = []
+    if isinstance(spec, dict):
+        m = spec.get("mark")
+        if m is not None:
+            out.append(m if isinstance(m, str) else m.get("type"))
+        for k in ("layer", "vconcat", "hconcat"):
+            for s in spec.get(k, []):
+                out += _marks(s)
+    return out
+
+
+def test_scorecard_axis_is_clipped_and_serpent_form_marked():
+    import charts
+    import data
+    eff = dd.weeks03(data.load()["pick_rate_did"], "calibrated multiplicative")
+    lim = charts.robust_limit(eff.toward_lo, eff.toward_hi, eff.toward_pp)
+    serpent = eff[eff.card_id == "SERPENT_FORM"].iloc[0]
+    assert serpent.toward_hi > lim and serpent.toward_lo < -lim
+    others = eff[eff.card_id != "SERPENT_FORM"]
+    assert (others.toward_pp.abs() <= lim).all()
+    g = eff[eff.patch == serpent.patch]
+    spec = charts.forest_signed(g, "t", [-lim, lim], ["a", "b"]).to_dict()
+    assert "off-scale: to" in str(spec)
+    assert "clear (|z| > 2)" in str(spec) and "not clear" in str(spec)   # legend entries
+
+
+def test_beta_vs_stable_lines():
+    import charts
+    v = dd.beta_vs_stable("calibrated multiplicative")
+    line = __import__("pandas").DataFrame({"x": [-1, 1], "y": [-1, 1]})
+    with_pts = _marks(charts.beta_stable(v, line, "t").to_dict())
+    no_pts = _marks(charts.beta_stable(v, line, "t", show_points=False).to_dict())
+    assert "point" in with_pts and "point" not in no_pts and "text" not in no_pts
+
+
+def test_beta_vs_stable_page_modes(app_env):
+    at = AppTest.from_string("import views\nviews.beta_vs_stable()\n",
+                             default_timeout=120).run()
+    at.radio(key="bvs_interval").set_value("raw clustered").run()
+    assert not at.exception
+    assert not any("York slope" in m.value for m in at.markdown)
+    assert any("No York line with raw clustered" in c.value for c in at.caption)
+    at.radio(key="bvs_interval").set_value("calibrated multiplicative").run()
+    at.selectbox(key="bvs_set").set_value(
+        "stable reweighted to beta's ascension mix (18)").run()
+    assert any("Points hidden" in c.value for c in at.caption)

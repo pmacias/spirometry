@@ -41,3 +41,6 @@ writeup/listings/
 notes/stats_learning_log.ipynb
 .claude/settings.local.json
 .claude/settings.local.json.bak
+
+# Dashboard chart PNGs for visual QA (scripts/dashboard_snapshots.py)
+dashboard_snapshots/

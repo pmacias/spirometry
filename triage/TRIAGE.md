@@ -6922,3 +6922,255 @@ denied), so the branch, commit and PR are Phil's to make.
 `dashboard/diag_data.py` (offender helpers and gate), `dashboard/charts.py`
 (`forest_placebo`, rarity palette), `tests/test_dashboard.py`, `PLAN.md`, `SPIROMETRY.md`,
 this section.
+
+## Z. Carryover from the previous release — POST HOC, EXPLORATORY
+
+**POST HOC, EXPLORATORY.** Proposed by Phil on 2026-12-02 after reading the "Unchanged cards
+that moved" page (section X). The question: do cards changed at the previous stable release
+inflate the next window's placebo spread, and do they move that window's tweak estimates when
+they serve as controls? Nothing here changes the calibration factors, the numbers module, the
+guide, the dashboard or any headline result. Script: `triage/scripts/z_carryover.py`; tables
+in `triage/out_final/z_*.csv`.
+
+**Why (context, not a reading).** The placebo pool and the controls leave out cards that
+change inside a window (`did.window_changes`). A card changed at the release before the window
+is "unchanged" inside it, so it stays eligible. TRIAGE N assumed "a card changed at a release
+is expected to settle" and left such cards out of its own drift tests, so N's drift budget
+does not cover them. N also found that unchanged cards drift about 0.7 pp/week early in a
+build, fading later. MP1 (v0.103.2, 2026-04-16) is about 9 weeks before MP2 (v0.107.1,
+2026-06-18). Phil's hand check on `s_placebo_z.csv` and `card_changes.csv` (2026-12-02): 48 MP2
+placebo pairs are cards with any MP1 change, and 14 of them reach raw |z| ≥ 4 (29%), against
+29 of 198 (15%) for the rest. 7 of Regent's 14 MP2 offenders are such cards.
+
+### Rules, written before running (confirmed by Phil as written, 2026-12-02)
+
+Copied here before any statistic of this section was computed. Git writes are blocked in this
+session, so no commit timestamps this order; the claim rests on this note. The carryover set
+memberships (which cards, no z) were computed before this was filed, to check that the set
+definition runs.
+
+- **Part 1, MP2 factor (robust sd of raw z) without the carryover cards:** falls below 2.14
+  (80% of 2.67) with an interval excluding 2.67: carryover is a large part of MP2's spread;
+  within 2.14–2.67, or interval spanning both: unresolved; at or above 2.67: carryover is not
+  a large part.
+- **Part 1, the carryover pairs alone:** robust sd z clearly above the rest (intervals don't
+  overlap): these cards are more spread out; overlapping: no evidence they differ.
+- **Part 2 against part 1:** median |Δz| < 0.5 and the factor within its part 1 interval:
+  carryover cards as controls don't matter much; otherwise report the size, no reading.
+- **Part 3:** any tweak whose verdict (clear / not clear, under the same factor) changes is
+  listed; the count of changes is the result. No reading of which count would matter.
+- **Spillover between related cards** (Phil's create-card hypothesis for Pillar of Creation)
+  is NOT tested here: dropping carryover cards does not separate "a card settling after its
+  own change" from "a card reacting to a related card's change".
+
+Choices made in applying the prompt, also before running:
+- **Previous stable for MP1.** The stable build before v0.99.1 is v0.98.3 (2026-03-10, the
+  last of three v0.98 hotfixes). `card_versions.csv` has all 598 cards with a known version on
+  it, so the rule can be applied.
+- **Variant kinds.** "tweak and rework" is read as every `change_kind` containing `tweak` or
+  `rework` (tweak, tweak+cost_change, rework, rework+cost_change, rework+rarity_change). Left
+  out: text_only, cost_change, mechanic, rarity_change, artifact, added, removed.
+- **Interval.** 95% percentile, 2,000 resamples of pseudo cards (a card with an all-offers and
+  an upgraded-offers pair counts as one cluster), seed 20261202. Section M resampled pairs;
+  the two schemes differ only where a card has two pairs.
+- **Dropping from the controls** means dropping the card's rows from the window's frame
+  before `did.placebo_fit` / `did.fit_did` (`control_cards(df=...)` keeps only cards seen in
+  the frame). The pseudo card and the real treated card are never dropped. `src/` is not
+  edited.
+- **York and dose slopes left out.** Neither is one call to existing functions on the refit
+  table: York is `v_beta.york` (a script), and the dose slope needs both patches through
+  `sensitivity.dose_line`.
+
+### Results
+
+### Answer
+
+**Carryover is not shown to be a large part of MP2's placebo spread, and it is not ruled
+out.** Without the carryover pseudo cards, MP2's factor is 2.51 [2.05, 3.04]. That interval
+spans both 2.14 and 2.67, so the part 1 rule gives **unresolved**. The carryover pairs alone
+have robust sd 3.53 [2.18, 4.83] against 2.51 for the rest. The intervals overlap, so the rule
+gives **no evidence they differ**. Taking the carryover cards out of the controls barely moves
+the placebos (median |Δz| 0.12, corr 0.996, factor 2.57, inside part 1's interval), so the
+part 2 rule gives **carryover cards as controls don't matter much**. **No MP2 tweak changes
+verdict** with carryover cards out of its controls, under 2.67 (2 of 17 before and after) or
+under part 2's 2.57 (3 of 17 before and after). [computed; readings are the declared rules
+applied mechanically]
+
+### Declared outcomes [computed]
+
+| Rule | Numbers | Outcome |
+|---|---|---|
+| Part 1, MP2 factor without carryover (main) | 2.51 [2.05, 3.04], n = 197 pairs | unresolved |
+| Part 1, carryover pairs alone vs the rest (main) | 3.53 [2.18, 4.83], n = 49 vs 2.51 [2.05, 3.04], n = 197 | overlapping: no evidence they differ |
+| Part 2 against part 1 | median \|Δz\| 0.120; factor 2.57 in [2.05, 3.04] | carryover cards as controls don't matter much |
+| Part 3, verdict changes | 0 of 17 under 2.67; 0 of 17 under 2.57 | count = 0 |
+
+The variant gives the same outcomes: without its 37 pairs, 2.59 [2.14, 3.09] (unresolved;
+the lower end is 2.135, just under 2.14); alone, 3.44 [2.07, 5.55], n = 37 (overlapping).
+
+### Checks [computed]
+
+- **Gates.** `s_placebo_z.csv` has 217 / 246 pairs, and its robust sds round to the factors
+  4.10 / 2.67. `q_nudge.mle` on all pairs of each patch returns `q_tau.csv`'s τ (3.348, 2.440
+  pp). Refits of saved placebo rows with nothing dropped reproduce the saved z (3 Silent fits,
+  max |Δz| 1.8e-08). Refits of the two Silent MP2 tweaks reproduce `did_h3` (max |Δβ| 3e-14,
+  |Δse| 6e-11). The saved clear count under 2.67 is 2 of 17. The script stops if any of these
+  fails.
+- **Against Phil's hand count.** 49 MP2 pairs are in the main set against Phil's 48. The extra
+  pair is Capture Spirit (Necrobinder): `card_versions.csv` gives it events at v0.100.0 and
+  v0.101.0 (version 0 on v0.99.1, 2 from v0.103.2), but `card_changes.csv` has no row for it.
+  Its pair is below |z| 4, so the counts match: 14 of 49 at |z| ≥ 4 in the set against 29 of
+  197 outside it, and 7 of Regent's 14.
+- Part 2: 272 refits, no errors. The refit pairs match the saved pairs one to one.
+
+### The carryover sets [computed]
+
+Table `z_carryover_set.csv` (88 rows: card, color, rarity, the v0.103.2 change kinds, set
+membership, pseudo pairs in the saved placebos per patch, and the number of tweaks per patch
+where the card is a control, from `did.control_cards` without data, i.e. over the color map).
+
+- **Main, MP2** (`window_changes(v0.99.1, v0.103.3)`): 88 cards, 70 of them character cards
+  (Regent 25, Silent 15, Ironclad 14, Necrobinder 10, Defect 6) and 18 without a character
+  color (colorless, token, status, never pseudo cards or controls). These are MP1's changes.
+  v0.103.3 changed no card (`window_changes(v0.103.2, v0.103.3)` is empty). The character
+  counts equal section M's "changed, every kind" counts for the first patch. 87 of the 89
+  cards in `card_changes.csv` at v0.103.2 are in it. The two left out, Folly (curse) and Shiv
+  (token), are `artifact` rows. Capture Spirit is the one card in the set with no
+  `card_changes.csv` row. 44 cards are pseudo cards in 49 MP2 pairs; the set's cards are
+  controls in 238 (card, tweak) cases across the 17 MP2 tweaks.
+- **Main, MP1** (`window_changes(v0.98.3, v0.99.1)`): **empty**. So MP1 has nothing to drop:
+  part 1's MP1 rows equal the full patch (4.10), and part 2 skips MP1 as the prompt says.
+  Aside: v0.98.1 and v0.98.2 against v0.99.1 are empty as well.
+- **Variant** (MP1's `card_changes.csv` rows whose kind contains tweak or rework): 59 cards,
+  all in the main set (Regent 21, Silent 12, Ironclad 9, Necrobinder 8, Defect 1); 37 MP2
+  pairs over 32 cards.
+
+### Part 1. Saved placebos without the carryover cards [computed]
+
+Table `z_part1.csv`. Saved fits, so the controls still include carryover cards. 95% intervals
+come from 2,000 resamples of pseudo cards. τ is `q_nudge.mle` in pp, on all pairs of the
+subset.
+
+| Patch | Set | Subset | Pairs | Cards | Robust sd z [95%] | Plain sd | \|z\| > 2 | \|z\| ≥ 4 | τ (pp) |
+|---|---|---|---|---|---|---|---|---|---|
+| MP1 | main (empty) | all = without | 217 | 199 | 4.10 [3.41, 4.73] | 4.46 | 0.645 | 0.323 | 3.35 |
+| MP2 | — | all pairs | 246 | 222 | 2.67 [2.22, 3.14] | 2.94 | 0.455 | 0.175 | 2.44 |
+| MP2 | main | without carryover | 197 | 178 | 2.51 [2.05, 3.04] | 2.73 | 0.431 | 0.147 | 2.32 |
+| MP2 | main | carryover only | 49 | 44 | 3.53 [2.18, 4.83] | 3.66 | 0.551 | 0.286 | 2.82 |
+| MP2 | variant | without carryover | 209 | 190 | 2.59 [2.14, 3.09] | 2.73 | 0.440 | 0.148 | 2.35 |
+| MP2 | variant | carryover only | 37 | 32 | 3.44 [2.07, 5.55] | 3.96 | 0.541 | 0.324 | 2.83 |
+
+By character, MP2, main set (n beside each number; the carryover-only cells are small and
+their intervals are wide or degenerate):
+
+| Color | All: n, robust sd [95%] | Without: n, robust sd [95%] | Carryover only: n, robust sd [95%] | \|z\| ≥ 4 without / only |
+|---|---|---|---|---|
+| Defect | 44, 2.13 [1.39, 3.66] | 39, 2.14 [1.25, 3.36] | 5, 6.53 [0.00, 8.19] | 6 / 3 |
+| Ironclad | 34, 3.37 [2.01, 4.53] | 26, 3.23 [2.10, 4.96] | 8, 2.60 [0.11, 3.91] | 5 / 1 |
+| Necrobinder | 53, 2.73 [1.70, 3.78] | 45, 2.23 [1.31, 3.61] | 8, 2.59 [0.44, 5.09] | 7 / 3 |
+| Regent | 75, 2.79 [1.95, 3.72] | 53, 2.61 [1.59, 3.48] | 22, 3.98 [1.41, 6.81] | 7 / 7 |
+| Silent | 40, 1.92 [1.25, 3.01] | 34, 1.92 [1.16, 3.01] | 6, 2.27 [0.00, 3.71] | 4 / 0 |
+
+Plain sd, shares and τ per character, and the variant by character, are in the table.
+
+### Part 2. Placebos refit without carryover cards as pseudo cards or controls [computed]
+
+Tables `z_part2.csv`, `z_part2_pairs.csv`. The 272 saved MP2 placebo fits whose pseudo card
+is not in the main set were refit with the 88 cards out of every frame, then averaged into
+pairs as `did.placebo_pairs` does (197 pairs). Same pseudo cards, so only the controls change.
+Controls fell by each color's carryover count (in the tweak fits 67–75 → 46–68; Regent 67 → 46). MP1: skipped, set empty.
+
+| | Pairs | Robust sd z [95%] | Plain sd | \|z\| > 2 | \|z\| ≥ 4 | τ (pp) |
+|---|---|---|---|---|---|---|
+| Saved, same 197 pairs | 197 | 2.51 [2.05, 3.04] | 2.73 | 0.431 | 0.147 (29) | 2.32 |
+| Refit | 197 | 2.57 [1.99, 3.01] | 2.73 | 0.431 | 0.137 (27) | 2.33 |
+
+Per pair: median |Δz| 0.120, corr(z refit, z saved) 0.996, mean Δz +0.11 (range −0.28 to
++0.95). By character, median |Δz|: Defect 0.06, Ironclad 0.26, Necrobinder 0.39, Regent 0.09,
+Silent 0.09. The five largest |Δz| are Necrobinder cards (Reap +0.95, Drain Power +0.85,
+Graveblast +0.83, Fear +0.81, Pull Aggro +0.80), all shifted the same way. Robust sd by
+character, refit: Defect 2.15, Ironclad 3.22, Necrobinder 2.39, Regent 2.72, Silent 2.05.
+
+### Part 3. The 17 MP2 tweaks with carryover cards out of their controls [computed]
+
+Table `z_part3.csv`. Weeks 0–3, same-color controls, upgraded offers for the two upgrade-only
+tweaks, as `did_h3` / `results/pick_rate_did.csv`. β and SE in pp. Clear = |β| > 2 × SE ×
+factor.
+
+| Tweak | Controls | β saved → refit | SE saved → refit | Shift (saved SEs) | Clear @2.67 | Clear @2.57 |
+|---|---|---|---|---|---|---|
+| Hyperbeam | 74 → 68 | −0.28 → −0.23 | 0.86 → 0.86 | +0.06 | no → no | no → no |
+| Synthesis | 74 → 68 | +0.95 → +1.00 | 0.65 → 0.65 | +0.08 | no → no | no → no |
+| Uproar | 74 → 68 | +2.25 → +2.31 | 0.41 → 0.41 | +0.13 | yes → yes | yes → yes |
+| Juggernaut | 74 → 62 | −2.00 → −1.81 | 1.11 → 1.11 | +0.18 | no → no | no → no |
+| Unrelenting | 74 → 62 | +4.35 → +4.55 | 0.76 → 0.76 | +0.26 | yes → yes | yes → yes |
+| Death March | 75 → 66 | +1.06 → +1.44 | 0.66 → 0.67 | +0.57 | no → no | no → no |
+| Debilitate | 75 → 66 | +1.87 → +2.22 | 0.87 → 0.87 | +0.41 | no → no | no → no |
+| Sic 'Em | 75 → 66 | +2.23 → +2.60 | 0.90 → 0.89 | +0.41 | no → no | no → no |
+| The Scythe | 75 → 66 | −1.38 → −1.06 | 1.26 → 1.25 | +0.25 | no → no | no → no |
+| Bulwark | 67 → 46 | +2.37 → +2.28 | 1.07 → 1.08 | −0.09 | no → no | no → no |
+| Crescent Spear | 67 → 46 | −0.40 → −0.48 | 0.58 → 0.58 | −0.15 | no → no | no → no |
+| Furnace | 67 → 46 | −0.52 → −0.60 | 1.04 → 1.06 | −0.07 | no → no | no → no |
+| Patter | 67 → 46 | −3.50 → −3.53 | 0.66 → 0.67 | −0.04 | no → no | yes → yes |
+| Reflect | 67 → 46 | +3.42 → +3.32 | 1.01 → 1.01 | −0.10 | no → no | no → no |
+| Royalties (upgraded) | 67 → 46 | +6.58 → +6.38 | 7.28 → 7.34 | −0.03 | no → no | no → no |
+| Pounce | 74 → 62 | +1.95 → +1.84 | 0.64 → 0.64 | −0.17 | no → no | no → no |
+| Untouchable (upgraded) | 74 → 62 | −0.72 → −0.88 | 1.28 → 1.29 | −0.12 | no → no | no → no |
+
+Clear: 2 → 2 of 17 under 2.67, 3 → 3 under 2.57 (Patter clears under 2.57 in the saved fit as
+well: |−3.50| > 2 × 0.66 × 2.57 = 3.40). **Verdicts changed: 0.** Largest shift: Death March,
++0.57 saved SEs. Shifts share a sign within a character (Necrobinder all positive, Regent and
+Silent all negative), as the controls are shared within a window. York and dose slopes: left
+out (see the choices above).
+
+### What this does not settle
+
+- **Spillover between related cards is not tested.** Dropping carryover cards does not
+  separate "a card settling after its own change" from "a card reacting to a related card's
+  change" (Phil's create-card hypothesis for Pillar of Creation).
+- **Part 1 is underpowered for the question.** With 49 carryover pairs the carryover-only
+  interval is about 2.6 wide. Dropping them moves the factor by 0.17, well inside its own
+  interval. The rule reads unresolved, not "no effect". [inferred]
+- **MP1 cannot be tested this way.** Its carryover set is empty, because no card changed
+  between v0.98.3 and v0.99.1, so MP1's larger spread (4.10) has no carryover to remove.
+  Whatever drives most of MP1's spread is not carryover by this rule. [inferred]
+- **The sets are defined on card events only.** Relic, enemy and colorless changes at MP1 are
+  in every MP2 window and are not removed here (as in M).
+- **All of this is post hoc.** The question came from seeing the offenders page, which showed
+  these cards to be over-represented among large |z|.
+
+### Suggested SPIROMETRY.md edit (text only, not applied)
+
+Under "Placebo calibration of the DiD errors", after the additive-calibration paragraph:
+
+> **Carryover from the previous release** (triage Z, post hoc, weeks 0–3;
+> `triage/scripts/z_carryover.py`, `triage/out_final/z_*.csv`): pseudo cards and controls are
+> "unchanged" within their window, which admits cards changed at the previous stable release.
+> For MP2 these are MP1's 88 changed cards (49 of the 246 placebo pairs); for MP1 there are
+> none (no card changed between v0.98.3 and v0.99.1). Without them MP2's robust sd is 2.51
+> [2.05, 3.04] against 2.67 (unresolved under the declared rule); taking them out of the
+> controls as well gives 2.57 (median |Δz| 0.12), and no MP2 tweak changes verdict. The
+> eligibility rule for pseudo cards and controls is unchanged.
+
+The eligibility rule itself (Phase 5 tooling, `control_cards`) needs no edit on this
+evidence. If Phil wants the definition stated, one line could say "unchanged = no card event
+between the window's before and after blocks; changes before the before block do not count".
+
+### Privacy check, files and runtime
+
+`z_carryover.py --privacy`: every `z_*.csv` passes `export.check_output`, with no run, token,
+uploader or hash column. Tables are card-level and aggregate only.
+
+Runtime: `--sets` and `--part 1` a few seconds each; `--time` 55 s; `--part 2` 492 s (272
+fits, 0.8–2.9 s each); `--part 3` 47 s.
+
+Tests: the full `pytest tests` gives 372 passed, 7 skipped, 28 failed and 20 errors. All 48 are
+`PermissionError` on `reference/raw/` in the sandbox, the same set as after U–X. It ran through a
+symlinked copy, since collection at the root trips on `.spirometry_salt`. No test was added: the
+script's gates (above) are its checks, as in Q–V.
+
+Git writes are blocked in this session, so the commit, push and PR are Phil's.
+
+Files: new `triage/scripts/z_carryover.py`; `triage/out_final/z_carryover_set.csv`,
+`z_part1.csv`, `z_part2.csv`, `z_part2_pairs.csv`, `z_part3.csv`. Changed: this section,
+`PLAN.md` (decision log), `README.md` (triage row).

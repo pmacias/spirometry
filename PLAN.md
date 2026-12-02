@@ -1813,3 +1813,16 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   cross-patch correlation follows section C's rule (all-offers fits, matched by pseudo card):
   +0.62 over 95 cards on the current table, against C's +0.45 on the older tables. It is
   reported as arithmetic, not read. TRIAGE readings appear only in quote boxes.
+- Carryover from the previous release (triage Z, post hoc, exploratory; CC's choices, open to
+  review, 2026-12-02): no factor, number, guide, dashboard or headline changes. Phil's rules
+  were confirmed as written before running. Mine: MP1's previous stable is v0.98.3, and its
+  carryover set is empty (no card changed between v0.98.3 and v0.99.1), so MP1's refit is
+  skipped. The variant counts every `change_kind` containing tweak or rework. Intervals
+  resample pseudo cards. Dropping a card from the controls means dropping its rows from the
+  window's frame before `did.placebo_fit` / `fit_did` (src/ untouched). The York and dose
+  slopes are left out (not one call on the refit table). Outcomes: MP2 factor without
+  carryover 2.51 [2.05, 3.04] (unresolved); carryover pairs alone 3.53 [2.18, 4.83] (no
+  evidence they differ); out of the controls too, 2.57 with median |Δz| 0.12 (don't matter
+  much); 0 of 17 MP2 verdicts change. No rule read "large part", so no open item is added.
+  A SPIROMETRY.md line is proposed in TRIAGE Z, not applied. Section Y (notebook 07) is to
+  show these results.

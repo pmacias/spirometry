@@ -417,6 +417,128 @@ def fake_patch_counts():
             "pred_cal": float((s2.z_mult.abs() > 2).mean() * n), "factor": k}
 
 
+# ------------------------------------------------------- unchanged cards that moved (X)
+
+OFFENDER_CUTS = {"|z| ≥ 4": 4.0, "|z| ≥ 3": 3.0, "|z| ≥ 2": 2.0}
+
+
+def placebo_offenders(interval, cut):
+    """s_placebo_z.csv, one row per placebo pair (an unchanged card in one character's
+    window), with the SE under each interval (se_raw, se_mult = se × factor, se_add =
+    √(se² + tau_all²)), the chosen SE (calibrated_se, as the other pages), its z (z_sel), the
+    ± 2 SE bar (lo, hi) and whether |z_sel| ≥ cut (passes). Arithmetic only."""
+    s = load("s_placebo_z").copy()
+    s["se_raw"] = s.se_pp
+    s["se_mult"] = s.se_pp * s.patch.map(FACTORS)
+    s["se_add"] = np.sqrt(s.se_pp ** 2 + s.tau_all ** 2)
+    s["se_sel"] = calibrated_se(s.se_pp, s.patch, interval)
+    s["z_sel"] = s.beta_pp / s.se_sel
+    s["lo"] = s.beta_pp - 2 * s.se_sel
+    s["hi"] = s.beta_pp + 2 * s.se_sel
+    s["passes"] = s.z_sel.abs() >= cut
+    s["card"] = s.pseudo_card.map(card_name) + np.where(s.fit_on == "upgraded offers",
+                                                         " (upgraded)", "")
+    s["character"] = s.color.str.title()
+    s["patch_name"] = s.patch.map(patch_name)
+    return s
+
+
+def offenders_by_character(s):
+    """Pairs passing the cut per patch and character window, split by the sign of the
+    effect."""
+    g = s.assign(pos=s.passes & (s.beta_pp > 0), neg=s.passes & (s.beta_pp < 0))
+    return (g.groupby(["patch_name", "character"], as_index=False)
+             .agg(pairs=("passes", "size"), passing=("passes", "sum"),
+                  positive=("pos", "sum"), negative=("neg", "sum"))
+             .rename(columns={"patch_name": "patch"}))
+
+
+def offenders_by_cell(s, col):
+    """Pairs and pairs passing per patch and value of `col` (rarity or bin_offers), with
+    the share passing (passing ÷ pairs)."""
+    g = (s.groupby(["patch_name", col], as_index=False)
+          .agg(pairs=("passes", "size"), passing=("passes", "sum")))
+    g["share passing"] = (g.passing / g.pairs).round(2)
+    if col == "rarity":
+        g["order"] = g.rarity.map({"Common": 0, "Uncommon": 1, "Rare": 2})
+        g = g.sort_values(["patch_name", "order"]).drop(columns="order")
+    return g.rename(columns={"patch_name": "patch"}).reset_index(drop=True)
+
+
+def _both_patches(s):
+    """One row per (character, pseudo card, fit_on) present in both patches."""
+    key = ["color", "pseudo_card", "fit_on"]
+    a = s[s.patch == "first"].set_index(key)
+    b = s[s.patch == "second"].set_index(key)
+    j = a.join(b, how="inner", lsuffix="_1", rsuffix="_2")
+    return j.reset_index()
+
+
+def repeat_offenders(s):
+    """Pseudo cards that pass the cut in both patches (same character and fit), with each
+    patch's raw z, chosen-interval z and effect."""
+    j = _both_patches(s)
+    j = j[j.passes_1 & j.passes_2]
+    return pd.DataFrame({
+        "card": j.card_1, "character": j.character_1, "fit_on": j.fit_on,
+        "rarity": j.rarity_1,
+        "MP1 effect (pp)": j.beta_pp_1.round(2), "MP1 raw z": j.z_1.round(2),
+        "MP1 z, this interval": j.z_sel_1.round(2),
+        "MP2 effect (pp)": j.beta_pp_2.round(2), "MP2 raw z": j.z_2.round(2),
+        "MP2 z, this interval": j.z_sel_2.round(2)}).reset_index(drop=True)
+
+
+def cross_patch_corr(s):
+    """(cards, r): the plain correlation of a pseudo card's raw z between the two patches,
+    over cards with an all-offers fit in both, as TRIAGE.md section C computes it
+    (c_calibrated.py: all-offers rows, matched by pseudo card)."""
+    q = s[s.fit_on == "all offers"]
+    both = q.pivot_table(index="pseudo_card", columns="patch", values="z").dropna()
+    return len(both), float(both.corr().iloc[0, 1])
+
+
+def offenders_gate():
+    """s_placebo_z.csv against the counts checked by hand for section X (2026-12-02),
+    compared as printed. Same format as gate()."""
+    out = []
+
+    def add(check, expected, got):
+        out.append(dict(check=check, source="s_placebo_z.csv", expected=expected, got=got,
+                        ok=expected == got))
+
+    s = load("s_placebo_z")
+    f, t = s[s.patch == "first"], s[s.patch == "second"]
+    add("pairs", "217 MP1, 246 MP2", f"{len(f)} MP1, {len(t)} MP2")
+    for col, what in [("z", "raw clustered (z)"), ("z_mult", "calibrated multiplicative "
+                                                            "(z_mult)"),
+                      ("z_add_all", "calibrated additive (z_add_all)")]:
+        exp = {"z": "70 of 217, 43 of 246"}.get(col, "0 of 217, 0 of 246")
+        add(f"|z| ≥ 4, {what}", exp,
+            f"{int((f[col].abs() >= 4).sum())} of {len(f)}, "
+            f"{int((t[col].abs() >= 4).sum())} of {len(t)}")
+
+    def largest(g, col):
+        r = g.loc[g[col].abs().idxmax()]
+        return f"{r[col]:.2f} {r.pseudo_card} ({r.color})"
+
+    add("largest |z_mult|, MP1 / MP2",
+        "3.32 PILLAR_OF_CREATION (regent) / 3.92 PILLAR_OF_CREATION (regent)",
+        f"{largest(f, 'z_mult')} / {largest(t, 'z_mult')}")
+    add("largest |z_add_all|, MP1 / MP2",
+        "-2.84 MASTER_PLANNER (silent) / 3.59 PILLAR_OF_CREATION (regent)",
+        f"{largest(f, 'z_add_all')} / {largest(t, 'z_add_all')}")
+    d_mult = float((s.z_mult - s.z / s.patch.map(FACTORS)).abs().max())
+    d_add = float((s.z_add_all - s.beta_pp / np.sqrt(s.se_pp ** 2 + s.tau_all ** 2))
+                  .abs().max())
+    d_tau = float((s.tau_all - s.patch.map(tau_pp())).abs().max())
+    for check, d in [("z_mult = z ÷ factor, every row", d_mult),
+                     ("z_add_all = beta_pp ÷ √(se_pp² + tau_all²), every row", d_add),
+                     ("tau_all = q_tau.csv's τ (all pairs, pp), every row", d_tau)]:
+        add(check, "max |difference| < 1e-9", "max |difference| < 1e-9" if d < 1e-9
+            else f"max |difference| {d:.2e}")
+    return out
+
+
 # ------------------------------------------------------------------- beta vs stable
 
 BETA_SE = {"calibrated multiplicative": ("se_mult", "stable_se_mult"),

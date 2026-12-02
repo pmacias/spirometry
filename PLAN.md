@@ -394,7 +394,7 @@ raw intervals), What nothing looks like (placebo z), Where the shake lives (plac
 of boundary), Dose-response (calibrated), Beta vs stable, Who's playing (ascension), Weekly
 effects, One card, Anticipation, About. No fits; gate passed (TRIAGE.md W); every page runs
 under AppTest on the real tables. Visual QA done (2026-12-01): `scripts/dashboard_snapshots.py`
-renders every chart at every widget setting (363 PNGs) and each was checked by eye. Local only; no deployment until the release checklist (Next
+renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Local only; no deployment until the release checklist (Next
 up 12) is done. The strength metric is not started. Not planned for field guide v2 (future
 work).*
 
@@ -1805,3 +1805,11 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   committed table. Filled vs open dots are legend entries (open = ring-shaped symbol).
   Point labels on beta vs stable are drawn only where they don't overlap; the rest show on
   hover.
+- Unchanged cards that moved (triage X, 2026-12-02; CC's choices): the page cuts on
+  |z| ≥ 4 / 3 / 2 under the chosen interval (stricter than "clear", |z| > 2) and draws raw
+  signs, since a placebo has no change to point toward. Rows are grouped by character, one
+  panel each with a shared axis. Rarity is shown by colour and marker shape (Okabe-Ito blue /
+  orange / reddish purple). Repeat offenders match on character, pseudo card and fit. The
+  cross-patch correlation follows section C's rule (all-offers fits, matched by pseudo card):
+  +0.62 over 95 cards on the current table, against C's +0.45 on the older tables. It is
+  reported as arithmetic, not read. TRIAGE readings appear only in quote boxes.

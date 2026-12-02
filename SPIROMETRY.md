@@ -815,6 +815,10 @@ identifiers; the export checks every table before writing.
   weeks 0–3 robustness fits (`did_h3_<check>.parquet`) are in `robustness.csv` as checks
   named `h3_<check>` (559 rows).
   `results_sample/` holds the synthetic export the dashboard falls back to.
+- Dashboard (triage W, 2026-12-01): diagnostic pages on `results/` and the committed
+  `triage/out_final/` tables only (calibrated scorecard, placebo spread, release shake by
+  kind of boundary, calibrated dose-response, beta vs stable, ascension mix, weekly effects,
+  one card). No fits; sealed builds dropped on load. See TRIAGE.md section W.
 
 ## Sensitivity tooling (`spirometry.sensitivity`, `spirometry.iv_sim`)
 
@@ -1097,6 +1101,28 @@ tweaks (25 fitted, Serpent Form skipped as upgrade-only), as do `K=1` and
 (few offered runs, weak first stages, collinear fits). The second window has no runnable
 before block: the pages hold no v0.103.3 runs (`n_runs_before` = 0 for all 15). Nothing
 there means anything at that size.
+
+## Naming
+
+Short names used on the dashboard and from triage W on (`dashboard/diag_data.py` maps the
+tables' own labels, "first" / "second" and boundary strings, to them in one place). Dates
+from `reference/builds.csv`.
+
+| Name | Build | What | Date | Stable build before |
+|---|---|---|---|---|
+| MP1 | v0.103.2 | Major Update 1 (the "first patch") | 2026-04-16 | v0.99.1 |
+| MP2 | v0.107.1 | Major Update 2 (the "second patch") | 2026-06-18 | v0.103.3 |
+| BP1 | v0.100.0 | beta build with card changes | 2026-03-19 | |
+| BP2 | v0.101.0 | beta build with card changes | 2026-03-26 | |
+| BP3 | v0.102.0 | beta build with card changes | 2026-04-02 | |
+| BP4 | v0.103.0 | beta build with card changes | 2026-04-09 | |
+| BP5 | v0.104.0 | beta build with card changes | 2026-04-23 | |
+| BP6 | v0.105.0 (+v0.105.1) | beta build with card changes, hotfix merged (R part 1) | 2026-05-07 | |
+| BP7 | v0.106.0 (+v0.106.1) | beta build with card changes, hotfix merged (R part 1) | 2026-05-21 | |
+| BP8 | v0.107.0 | beta build with card changes | 2026-06-04 | |
+
+v0.103.3 (2026-05-29, no card changes; the fake patch) and the beta hotfixes v0.99.0 and
+v0.103.1 have no short name.
 
 ## Phase 5 results (final rerun 2026-10-10, 2,071-page tables)
 

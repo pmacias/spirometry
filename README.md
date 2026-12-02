@@ -123,6 +123,7 @@ cards, not proof of why players changed their picks.
 | `scripts/snapshot_export.py` | Downloads the run export, resumable, rate-limit aware |
 | `scripts/fetch_builds.py` | Downloads the per-build export files listed in the manifest (saved to `reference/exports_manifest/`): open builds into `sts2_builds/<date>/`, sealed builds into `sts2_sealed/<date>/` (checksummed, never decompressed); sha256-verified, resumable, rate-limit aware; `--plan` prints sizes |
 | `scripts/make_sample_results.py` | Writes `results_sample/` by running the export on synthetic saved fits |
+| `scripts/dashboard_snapshots.py` | Renders every dashboard chart, for every widget setting, to PNGs in `dashboard_snapshots/` (git-ignored; `index.csv` lists the settings) for visual QA |
 | `scripts/writeup/phil_runs.sh` | Everything the field guide needs that reads the run database, in order: notebook 01, the weeks 0–3 placebo run, the triage's design checks (into `triage/out_final/`), export with `--db`, sensitivity, checks, the toy simulations, numbers; stops at the first error, logs to `logs/phil_runs.log`, ends with the numbers summary; `--from <step>` resumes. About 1 h 15 min (estimate) |
 | `scripts/writeup/figures.py` | Every field guide figure the saved outputs supply, one function per figure (matplotlib, the dashboard's Okabe-Ito colors), into `writeup/figures/<name>.png`; run after `phil_runs.sh` |
 | `scripts/site_publish.sh` | Reruns notebook 06, checks it (no `/Users/` paths, 13/26 and 2/17, `index.html`'s `CAL` matches `PLACEBO_FACTORS_H3`), then copies the PNGs and JSON into the website repo's working tree and rebuilds `spirometry_cards.js`; commits nothing |
@@ -138,7 +139,7 @@ cards, not proof of why players changed their picks.
 | `sts2_builds/`, `sts2_sealed/` | Per-build export files from `scripts/fetch_builds.py` (git-ignored; `sts2_sealed/` is never parsed) |
 | `data/audit/` | Audit tables built locally by `scripts/audit_extract.py` (git-ignored) |
 | `data/analysis/` | Saved fits from notebooks 02, 03 and 05 and the placebo calibration (`placebo_main.parquet` all weeks, `placebo_h3.parquet` weeks 0–3), notebook 01's aggregates (`audit_summary.csv`, `audit_runs_per_build.csv`, `audit_upload_lag.csv`) and the field guide's tables in `writeup/` (git-ignored). Earlier sets are kept beside it: `analysis_p949/` (first pass), `analysis_p1393/` (1,393-page tables), `analysis_p1873/` (1,873-page tables), `analysis_before_final_<time>/` (what `scripts/final_rerun.sh` moved aside), `analysis_prev/` (earlier fits; which tables they came from is not recorded here) |
-| `dashboard/` | Streamlit dashboard (`app.py` pages, `charts.py` plots, `data.py` loading) on the exported tables; local only, not deployed |
+| `dashboard/` | Streamlit diagnostic dashboard: `app.py` (navigation), `views.py` (one function per page), `charts.py` (plots), `data.py` (loads `results/`, else `results_sample/`), `diag_data.py` (loads the committed `triage/out_final/` tables, drops sealed builds, MP/BP naming, the gate); local only, not deployed |
 | `results/` | Aggregate tables written by `spirometry.export` (committed) |
 | `results_sample/` | Synthetic tables in the same layout, the dashboard's fallback when `results/` has no export (every page then says SAMPLE DATA) |
 | `.streamlit/config.toml` | Dashboard theme (light: the chart colors are checked against it) |
@@ -382,11 +383,14 @@ python -m spirometry.export --analysis data/analysis --out results --db data/run
 ```
 
 Run the dashboard locally (reads `results/`, or the synthetic `results_sample/` when
-`results/` is empty; nothing is deployed):
+`results/` is empty, and the committed triage tables in `triage/out_final/`; nothing is
+deployed):
 
 ```bash
 streamlit run dashboard/app.py               # from the repo root
 python scripts/make_sample_results.py        # regenerate results_sample/
+python -m pytest tests/test_dashboard.py     # the gate and every page (AppTest), on both
+python scripts/dashboard_snapshots.py        # every chart at every widget setting, as PNGs in dashboard_snapshots/ (needs the dev extra)
 ```
 
 `SPIROMETRY_SMOKE_DB=path/to/runs.duckdb python -m pytest tests/test_did.py tests/test_wins.py tests/test_strength.py tests/test_anticipation.py`

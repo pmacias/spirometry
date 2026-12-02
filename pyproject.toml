@@ -31,6 +31,7 @@ dashboard = [
 ]
 dev = [
     "pytest",
+    "vl-convert-python",  # scripts/dashboard_snapshots.py: Altair charts to PNG (visual QA)
 ]
 forensics = [
     "xgboost",      # triage/scripts/o_forensics.py part 3 (exploratory; its TreeSHAP gives the SHAP values)

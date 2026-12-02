@@ -95,6 +95,12 @@ def _frames():
     out["bp_table"] = dd.bp_table()
     for interval in dd.INTERVALS:
         out[f"beta_vs_stable {interval}"] = dd.beta_vs_stable(interval, include_cross=True)
+        s = dd.placebo_offenders(interval, 2.0)
+        out[f"offenders {interval}"] = s
+        out[f"offenders by character {interval}"] = dd.offenders_by_character(s)
+        out[f"offenders by rarity {interval}"] = dd.offenders_by_cell(s, "rarity")
+        out[f"offenders by bin {interval}"] = dd.offenders_by_cell(s, "bin_offers")
+        out[f"repeat offenders {interval}"] = dd.repeat_offenders(s)
     return out
 
 
@@ -186,3 +192,58 @@ def test_beta_vs_stable_page_modes(app_env):
     at.selectbox(key="bvs_set").set_value(
         "stable reweighted to beta's ascension mix (18)").run()
     assert any("Points hidden" in c.value for c in at.caption)
+
+
+# ------------------------------------------------ unchanged cards that moved (section X)
+
+def test_offenders_gate():
+    g = dd.offenders_gate()
+    assert len(g) == 9, [r["check"] for r in g]
+    bad = [r for r in g if not r["ok"]]
+    assert not bad, bad
+
+
+def test_offenders_counts_and_identities():
+    s = dd.load("s_placebo_z")
+    assert s.pseudo_card.notna().all()          # the Defect card named NULL stays a card
+    assert (s.pseudo_card == "NULL").sum() == 1
+    for interval, col in [("raw clustered", "z"), ("calibrated multiplicative", "z_mult"),
+                          ("calibrated additive", "z_add_all")]:
+        o = dd.placebo_offenders(interval, 4.0)
+        assert (o.z_sel - o[col]).abs().max() < 1e-9, interval   # bars match the table's z
+        assert ((o.lo > 0) | (o.hi < 0)).eq(o.z_sel.abs() > 2).all()
+    raw = dd.placebo_offenders("raw clustered", 4.0)
+    assert raw.groupby("patch").passes.sum().to_dict() == {"first": 70, "second": 43}
+    n, r = dd.cross_patch_corr(raw)
+    assert n == 95 and f"{r:+.2f}" == "+0.62"
+    rep = dd.repeat_offenders(raw)
+    assert len(rep) == 12 and "Pillar Of Creation" in set(rep.card)
+
+
+@pytest.mark.parametrize("interval", dd.INTERVALS)
+@pytest.mark.parametrize("cut", list(dd.OFFENDER_CUTS))
+def test_offenders_page_settings(app_env, interval, cut):
+    at = AppTest.from_string("import views\nviews.offenders()\n", default_timeout=120).run()
+    at.radio(key="off_interval").set_value(interval).run()
+    at.radio(key="off_cut").set_value(cut).run()
+    assert not at.exception, [e.value for e in at.exception]
+    nothing = [m.value for m in at.markdown if "no unchanged card reaches" in m.value]
+    if interval != "raw clustered" and cut == "|z| ≥ 4":
+        assert len(nothing) == 2                           # one per patch
+        assert any("expected to pass" in c.value for c in at.caption)
+    if interval == "raw clustered":
+        assert not nothing
+        assert any("70 of 217" in m.value for m in at.markdown) or cut != "|z| ≥ 4"
+    at.checkbox(key="off_all").set_value(True).run()
+    assert not at.exception, [e.value for e in at.exception]
+
+
+def test_offenders_chart_marks_rarity_and_offscale():
+    import charts
+    s = dd.placebo_offenders("raw clustered", 4.0)
+    d = s[s.patch == "first"]
+    spec = str(charts.forest_placebo(d, "t", 8.0, "x", "|z| ≥ 4").to_dict())
+    assert "off-scale: to" in spec                        # Pillar of Creation runs past 8
+    assert "below the cut" in spec and all(k in spec for k in charts.RARITY_COLOR)
+    only = str(charts.forest_placebo(d[d.passes], "t", 30.0, "x", "|z| ≥ 4").to_dict())
+    assert "below the cut" not in only and "off-scale" not in only

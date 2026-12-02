@@ -6841,3 +6841,84 @@ loaded table has a column named like token, uploader, player, run_key, hash, see
 `tests/test_dashboard.py`, `README.md`, `SPIROMETRY.md` (Naming; dashboard line), `PLAN.md`
 (phase 6 status, decision log), this section.
 
+
+## X. Unchanged cards that moved (worst placebo offenders page) — TOOLING
+
+**TOOLING.** No fits, no resampling, no new estimates. One page added to the diagnostic
+dashboard (section W), "Unchanged cards that moved" (`views.offenders`, after "What nothing
+looks like"), for Phil to look for a pattern in the placebo pairs with the largest |z|. It
+reads `triage/out_final/s_placebo_z.csv` (463 pairs), `q_tau.csv` (through
+`diag_data.tau_pp`) and `export.PLACEBO_FACTORS_H3`. Everything on it is arithmetic on those:
+SE × factor, √(SE² + τ²), z, counts, shares, and one plain correlation. Nothing is read
+here; the page leaves the reading to Phil.
+
+**Gate, before the page was built [computed].** `diag_data.offenders_gate()` against the
+counts Phil checked by hand on 2026-12-02 (`tests/test_dashboard.py::test_offenders_gate`):
+
+| Check | Expected | Got |
+|---|---|---|
+| Pairs | 217 MP1, 246 MP2 | 217 MP1, 246 MP2 |
+| \|z\| ≥ 4, raw clustered (`z`) | 70 of 217, 43 of 246 | 70 of 217, 43 of 246 |
+| \|z\| ≥ 4, calibrated multiplicative (`z_mult`) | 0, 0 | 0 of 217, 0 of 246 |
+| \|z\| ≥ 4, calibrated additive (`z_add_all`) | 0, 0 | 0 of 217, 0 of 246 |
+| Largest \|z_mult\| | 3.32 / 3.92, PILLAR_OF_CREATION (regent) both | same |
+| Largest \|z_add_all\| | −2.84 MASTER_PLANNER (silent) / 3.59 PILLAR_OF_CREATION (regent) | same |
+| `z_mult` = `z` ÷ factor, every row | < 1e-9 | max difference 4e-16 |
+| `z_add_all` = `beta_pp` ÷ √(`se_pp`² + `tau_all`²), every row | < 1e-9 | max difference 4e-16 |
+
+All pass. One check was added: `tau_all` equals `q_tau.csv`'s τ (all pairs, pp) on every row,
+so the additive bars, which use `diag_data.calibrated_se` as the other pages do, match
+`z_add_all`. The page shows the gate in an expander.
+
+**What the page shows.** One forest plot per patch, rows grouped by character, dot =
+`beta_pp`, bar = ± 2 × the chosen SE (raw sign), colour and marker by rarity, pairs below the
+cut greyed when "show all unchanged cards" is ticked. Interval: calibrated multiplicative
+(default), calibrated additive, raw clustered. Cut: |z| ≥ 4 (default), 3, 2. Under the count
+line per patch and per character window, the calibrated views note that the factor and τ
+were set from these placebos. With nothing past the cut, a line names the largest |z|. Three
+tables: passing pairs by character × patch with the sign split; by rarity and by offer bin
+next to the pairs in each cell; repeat offenders.
+
+**Repeat offenders and the cross-patch correlation [computed].** At raw |z| ≥ 4, 12 pseudo
+cards pass in both patches (same character, same fit): Iron Wave, Setup Strike (Ironclad);
+Enfeebling Touch (Necrobinder); Convergence, Crash Landing, Devastate, Know Thy Place, Pillar
+of Creation, Radiate, Shining Strike (Regent); Slice, Piercing Wail on upgraded offers
+(Silent). Each keeps its sign across the two patches. The plain correlation of a card's raw
+z between MP1 and MP2, matched by pseudo card over all-offers fits as `c_calibrated.py` does
+it: **+0.62 over 95 cards** on the current table. Section C reported +0.45 for 95 cards on
+the older (all-weeks, 1,873-page) tables. Matching on card and fit including the
+upgraded-offers fits gives +0.63 over 100. This is arithmetic only, with no interval, and
+nothing here interprets the change from +0.45.
+
+**Quoted on the page** (verbatim, tested): S Part 1's reading on how the additive rule fails
+(the top bin) and on how the multiplicative rule fails (the trend), both [inferred], and C's
+hypotheses-table line "Card-level drift persists across windows months apart: cards trend."
+[computed].
+
+**Notes.**
+- The Defect card `NULL` is kept as a card name. `diag_data` reads the table with only empty
+  cells as missing, and a test checks it is present.
+- Rarity colours: Okabe-Ito blue / orange / reddish purple, each with its own marker shape.
+  Every pair is 8 or more apart (OKLab ΔE × 100) under simulated protan, deutan and tritan
+  vision, and 21 or more with normal vision, against the light theme.
+- No figures saved; local only.
+
+**Tests.** `tests/test_dashboard.py`: 41 pass, 16 of them new. They cover the gate, the counts
+and identities (the plotted bars give the table's z under each interval), the page under
+every interval × cut with and without "show all", the "nothing passes" line under both
+calibrated intervals at |z| ≥ 4, the chart's off-scale and rarity marks, and the new frames
+in the seal and privacy checks. The full `pytest tests` gives 372 passed, 7 skipped, 28 failed
+and 20 errors. The 48 are all `PermissionError` on `reference/raw/` in the sandbox, the
+same set as after U, V and W. The suite ran through a symlinked copy of the repo, since
+collection at the root trips on `.spirometry_salt`.
+
+**Not done here.** `scripts/dashboard_snapshots.py --pages offenders` could not run:
+`vl-convert-python` is not installed in this environment and the install was refused. So the
+charts were checked through their specs and AppTest, not by eye. `streamlit run` can't bind
+a port in the sandbox. Git was not usable from the sandbox (writes inside `.git` are
+denied), so the branch, commit and PR are Phil's to make.
+
+**Files.** Changed: `dashboard/views.py` (the page, three quotes, About's table list),
+`dashboard/diag_data.py` (offender helpers and gate), `dashboard/charts.py`
+(`forest_placebo`, rarity palette), `tests/test_dashboard.py`, `PLAN.md`, `SPIROMETRY.md`,
+this section.

@@ -818,7 +818,8 @@ identifiers; the export checks every table before writing.
 - Dashboard (triage W, 2026-12-01): diagnostic pages on `results/` and the committed
   `triage/out_final/` tables only (calibrated scorecard, placebo spread, release shake by
   kind of boundary, calibrated dose-response, beta vs stable, ascension mix, weekly effects,
-  one card). No fits; sealed builds dropped on load. See TRIAGE.md section W.
+  one card; from triage X, 2026-12-02, the placebo pairs with the largest |z|). No fits;
+  sealed builds dropped on load. See TRIAGE.md sections W and X.
 
 ## Sensitivity tooling (`spirometry.sensitivity`, `spirometry.iv_sim`)
 

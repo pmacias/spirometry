@@ -98,6 +98,21 @@ QUOTES = {
                     "First, beta players play high ascensions: two thirds of patch-2 beta "
                     "offers are at A7–10, against a third on stable. Second, at both stable "
                     "releases the offers shift toward high ascension in the after block."),
+    "S_add_fails": ("TRIAGE.md", "S (Part 1, reading)", "[inferred]",
+                    "How it fails: the top bin, low, in both patches. The most-offered sixth "
+                    "has a robust sd of 0.67 and 0.60, and none of its 77 pairs reaches "
+                    "|z_add| > 2. Those bins are entirely Commons, and R found Commons have "
+                    "the smallest τ in pp (2.84 and 1.91 against 3.35 and 2.44). So one τ per "
+                    "patch is too large for exactly the cards with the smallest SEs."),
+    "S_mult_fails": ("TRIAGE.md", "S (Part 1, reading)", "[inferred]",
+                     "The multiplicative rule fails the trend, as expected. Its z widens with "
+                     "offers in both patches, from 0.57 and 0.51 in the thinnest bin to 1.35 "
+                     "(first, top bin) and 1.58 (second, bin 5). The factor is right on "
+                     "average and wrong at both ends: too wide an error for thin cards, too "
+                     "narrow for well-measured ones."),
+    "C_drift": ("TRIAGE.md", "C (hypotheses table, same pseudo card in both patches, 95 "
+                "cards, corr +0.45)", "[computed]",
+                "Card-level drift persists across windows months apart: cards trend."),
     "I_reading": ("TRIAGE.md", "I (1,873-page run)", "[inferred]",
                   "The number of large fake effects is exactly what unchanged cards show in "
                   "that period."),
@@ -294,6 +309,129 @@ def nothing():
            "window and pseudo card); treated z from results/pick_rate_did.csv (beta_h / "
            "se_h, ÷ factor, additive with q_tau.csv's τ). Arithmetic: robust sd, shares.")
     triage_box("S_neither")
+
+
+# --------------------------------------------------- 2b. unchanged cards that moved
+
+X_AXIS = "effect on pick rate (pp), after minus before, net of controls"
+CALIBRATED_NOTE = ("the calibration factor and τ were set from these same placebos, so few or "
+                   "none are expected to pass; read which cards come closest, not how many "
+                   "pass.")
+
+
+def offenders():
+    header("Unchanged cards that moved",
+           "Which unchanged cards show the largest effects against their error bars, and do "
+           "they have something in common?",
+           "the raw view, then which characters and rarities the rows come from.")
+    terms("placebo", "pick rate", "DiD", "control", "weeks 0-3", "clustered SE", "z",
+          "clear", "robust sd", "calibration factor", "tau")
+    if missing("s_placebo_z", "q_tau"):
+        return
+    c1, c2, c3 = st.columns([4, 2, 2])
+    with c1:
+        interval = interval_choice("off_interval")
+    with c2:
+        cut_label = st.radio("Show pairs with", list(dd.OFFENDER_CUTS), horizontal=True,
+                             key="off_cut", help="Phil asked for the worst offenders "
+                             "(|z| ≥ 4); the lower cuts are for context.")
+    with c3:
+        show_all = st.checkbox("show all unchanged cards", key="off_all",
+                               help="Adds the pairs below the cut, in grey.")
+    cut = dd.OFFENDER_CUTS[cut_label]
+    s = dd.placebo_offenders(interval, cut)
+    dd.check_privacy(s, "placebo offenders")
+    dd.assert_open_frame(s, "placebo offenders")
+    st.caption(f"This page's cut is {cut_label} under the chosen interval; \"clear\" "
+               "elsewhere is |z| > 2. Raw sign: there is no change to point toward.")
+    shown = s if show_all else s[s.passes]
+    lim = charts.robust_limit(shown.lo, shown.hi, shown.beta_pp) if len(shown) else 1.0
+    calibrated = interval != "raw clustered"
+    for patch in ["first", "second"]:
+        p, d = s[s.patch == patch], shown[shown.patch == patch]
+        st.subheader(f"{PN(patch)}: {len(p)} unchanged cards, weeks 0-3")
+        k = int(p.passes.sum())
+        if k == 0:
+            big = p.loc[p.z_sel.abs().idxmax()]
+            st.markdown(f"**{PN(patch)}:** no unchanged card reaches {cut_label} under this "
+                        f"interval; the largest |z| is {big.z_sel:+.2f} ({big.card}, "
+                        f"{big.character}).")
+        if len(d):
+            st.altair_chart(charts.forest_placebo(
+                d, f"{PN(patch)}: unchanged cards, effect ± 2 × {interval} SE", lim, X_AXIS,
+                cut_label), width="content")
+        st.markdown(f"**{PN(patch)}, {interval}:** {k} of {len(p)} unchanged cards with "
+                    f"{cut_label}.")
+        st.caption("Per character window: " + "; ".join(
+            f"{ch} {int(g.passes.sum())} of {len(g)}"
+            for ch, g in p.groupby("character")) + ".")
+        if calibrated:
+            st.caption("Under the calibrated intervals: " + CALIBRATED_NOTE)
+    big = s.loc[s.z.abs().idxmax()]
+    how_to_read(
+        "one row is one unchanged card in one character's window, run through the DiD as if "
+        "it had been changed (weeks 0-3). The dot is its effect in pp, the bar ± 2 of the "
+        "chosen SE. Colour and shape give the rarity; grey rows (with the checkbox) are "
+        "below the cut. \"(upgraded)\": the card is fitted on upgraded offers only. A bar "
+        "too wide for the axis is cut at its end and marked off-scale with its true end.",
+        "bars crossing zero. If the SEs were honest and the shake were normal, about 1 pair "
+        "in 16,000 would pass |z| = 4, so none of these 463 would be expected to.",
+        f"{big.card} ({big.character}, {PN(big.patch)}, {big.rarity}, "
+        f"{int(big.n_treated_offers):,} offers): effect {big.beta_pp:+.2f} pp, raw clustered "
+        f"SE {big.se_raw:.2f} pp, so raw z {big.z:+.2f}. With the calibrated multiplicative "
+        f"SE ({big.se_mult:.2f} pp) z is {big.z_mult:+.2f}; with the additive SE "
+        f"({big.se_add:.2f} pp, τ {big.tau_all:.2f}) z is {big.z_add_all:+.2f}. It has the "
+        "largest raw |z| in the table.")
+
+    st.subheader("Where the passing pairs are")
+    st.markdown(f"**By character window** ({cut_label}, {interval}): positive and negative "
+                "count the passing pairs by the sign of their effect.")
+    st.dataframe(dd.offenders_by_character(s), hide_index=True, width="stretch")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**By rarity**")
+        st.dataframe(dd.offenders_by_cell(s, "rarity"), hide_index=True, width="stretch")
+    with c2:
+        st.markdown("**By offer bin** (1 = fewest offers, 6 = most; s_placebo_z.csv's "
+                    "bin_offers, the sixths of triage S)")
+        st.dataframe(dd.offenders_by_cell(s, "bin_offers"), hide_index=True, width="stretch")
+    st.caption("Share passing = passing ÷ pairs in the cell, so cells of different sizes can "
+               "be compared.")
+
+    st.subheader("Repeat offenders")
+    rep = dd.repeat_offenders(s)
+    n, r = dd.cross_patch_corr(s)
+    if len(rep):
+        st.markdown(f"Unchanged cards with {cut_label} ({interval}) in **both** MP1 and MP2 "
+                    f"(same character, same fit): **{len(rep)}**.")
+        st.dataframe(rep, hide_index=True, width="stretch")
+    else:
+        st.markdown(f"No unchanged card has {cut_label} ({interval}) in both MP1 and MP2.")
+    st.markdown(f"Correlation of a card's raw z between MP1 and MP2: **{r:+.2f}** over the "
+                f"**{n}** cards with an all-offers fit in both (arithmetic on "
+                "s_placebo_z.csv: a plain Pearson correlation, matched by pseudo card as "
+                "TRIAGE.md section C does; C reported +0.45 for 95 cards on older tables). "
+                "The multiplicative z gives the same value, since it is the raw z ÷ one "
+                "factor per patch.")
+    source("triage/out_final/s_placebo_z.csv (beta_pp, se_pp, z, z_mult, z_add_all, tau_all, "
+           "rarity, fit_on, n_treated_offers, bin_offers: 463 pairs, one per window and "
+           "pseudo card); factors from export.PLACEBO_FACTORS_H3; τ from q_tau.csv (equal to "
+           "tau_all on every row). Arithmetic: SE × factor, √(SE² + τ²), z, counts, shares, "
+           "one correlation.")
+    triage_box("S_add_fails")
+    triage_box("S_mult_fails")
+    triage_box("C_drift")
+    with st.expander("Gate (s_placebo_z.csv against the counts checked by hand)"):
+        g = pd.DataFrame(dd.offenders_gate())
+        if not g.ok.all():
+            st.error("A gate check fails: the table doesn't reproduce a hand-checked count.")
+        st.dataframe(g, hide_index=True, width="stretch")
+    with st.expander("Table"):
+        st.dataframe(s[["patch_name", "character", "card", "rarity", "fit_on",
+                        "n_treated_offers", "bin_offers", "beta_pp", "se_raw", "se_mult",
+                        "se_add", "z", "z_mult", "z_add_all", "tau_all", "z_sel", "passes"]]
+                     .sort_values("z_sel", key=abs, ascending=False),
+                     hide_index=True, width="stretch")
 
 
 # ------------------------------------------------------------ 3. where the shake lives
@@ -809,6 +947,8 @@ PAGE_TABLES = {
                         "export.PLACEBO_FACTORS_H3"],
     "What nothing looks like": ["triage/out_final/s_placebo_z.csv", "results/pick_rate_did.csv",
                                 "triage/out_final/q_tau.csv"],
+    "Unchanged cards that moved": ["triage/out_final/s_placebo_z.csv",
+                                   "triage/out_final/q_tau.csv", "export.PLACEBO_FACTORS_H3"],
     "Where the shake lives": ["triage/out_final/v_beta_placebo_boundaries.csv",
                               "triage/out_final/v_beta_placebo_units.csv",
                               "triage/out_final/r_unit_tau.csv", "triage/out_final/q_tau.csv",
@@ -918,6 +1058,7 @@ DEFINITIONS = """
 PAGES = [
     (scorecard, "Patch scorecard", "scorecard"),
     (nothing, "What nothing looks like", "placebo"),
+    (offenders, "Unchanged cards that moved", "offenders"),
     (shake, "Where the shake lives", "shake"),
     (dose_response, "Dose-response", "dose-response"),
     (beta_vs_stable, "Beta vs stable", "beta-vs-stable"),

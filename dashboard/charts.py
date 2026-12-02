@@ -575,3 +575,80 @@ def bands(df, title):
                                              y2="hi:Q"),
         base.mark_point(filled=True, size=60, opacity=1).encode(y="beta:Q")).properties(
         title=title, height=260)
+
+
+# --------------------------------------------------- unchanged cards that moved (section X)
+
+# Okabe-Ito blue / orange / reddish purple, each with its own marker shape. Every pair is
+# 8 or more apart (OKLab ΔE × 100) under protan, deutan and tritan simulation (Machado
+# 2009) and 21 or more with normal vision; pairs below the cut are light grey.
+RARITY_COLOR = {"Common": "#0072B2", "Uncommon": "#E69F00", "Rare": "#CC79A7"}
+RARITY_SHAPE = {"Common": "circle", "Uncommon": "square", "Rare": "diamond"}
+BELOW_CUT = "#BBBBBB"
+
+
+def forest_placebo(df, title, lim, x_title, cut_label, width=640):
+    """One row per placebo pair, grouped by character (one panel each, stacked, x shared):
+    the raw effect beta_pp (pp) with ± 2 of the chosen SE (lo, hi). Pairs that pass the cut
+    are coloured and shaped by rarity; the rest (when shown) are grey. Bars beyond ±lim are
+    clipped at the axis and marked off-scale with their true end.
+    df: card, character, rarity, beta_pp, lo, hi, passes, plus the tooltip columns."""
+    below = f"below the cut ({cut_label})"
+    df = df.assign(key=np.where(df.passes, df.rarity, below),
+                   lo_c=df.lo.clip(-lim, lim), hi_c=df.hi.clip(-lim, lim),
+                   pt_c=df.beta_pp.clip(-lim, lim))
+    keys = list(RARITY_COLOR) + ([below] if (~df.passes).any() else [])
+    color = alt.Color("key:N", title="Rarity",
+                      scale=alt.Scale(domain=keys, range=[RARITY_COLOR.get(k, BELOW_CUT)
+                                                          for k in keys]),
+                      legend=alt.Legend(symbolOpacity=1, labelLimit=260))
+    shape = alt.Shape("rarity:N", title="Rarity (shape)",
+                      scale=alt.Scale(domain=list(RARITY_SHAPE),
+                                      range=list(RARITY_SHAPE.values())))
+    xs = alt.Scale(domain=[-lim, lim], nice=False)
+    tooltip = [alt.Tooltip("card:N"), alt.Tooltip("character:N"),
+               alt.Tooltip("rarity:N"), alt.Tooltip("fit_on:N", title="fit on"),
+               alt.Tooltip("n_treated_offers:Q", title="offers of the card", format=","),
+               alt.Tooltip("bin_offers:Q", title="offer bin (1 = fewest, 6 = most)"),
+               alt.Tooltip("beta_pp:Q", title="effect (pp)", format="+.2f"),
+               alt.Tooltip("se_raw:Q", title="SE raw clustered (pp)", format=".2f"),
+               alt.Tooltip("se_mult:Q", title="SE calibrated mult. (pp)", format=".2f"),
+               alt.Tooltip("se_add:Q", title="SE calibrated add. (pp)", format=".2f"),
+               alt.Tooltip("z:Q", title="z raw", format="+.2f"),
+               alt.Tooltip("z_mult:Q", title="z calibrated mult.", format="+.2f"),
+               alt.Tooltip("z_add_all:Q", title="z calibrated add.", format="+.2f"),
+               alt.Tooltip("tau_all:Q", title="τ (pp)", format=".2f")]
+    panels = []
+    chars = sorted(df.character.unique())
+    for i, ch in enumerate(chars):
+        d = df[df.character == ch].sort_values("beta_pp")
+        y = alt.Y("card:N", sort=d.card.tolist(), title=None, axis=alt.Axis(labelLimit=220))
+        last = i == len(chars) - 1
+        xa = alt.X("lo_c:Q", scale=xs, title=x_title if last else None,
+                   axis=alt.Axis(labels=True, titleFontWeight="normal"))
+        base = alt.Chart(d).encode(y=y, color=color, tooltip=tooltip,
+                                   opacity=alt.condition("datum.passes", alt.value(1),
+                                                         alt.value(0.55)))
+        layers = [_zero("x"),
+                  base.mark_rule(strokeWidth=2).encode(x=xa, x2="hi_c:Q"),
+                  base.mark_point(filled=True, size=60).encode(x="pt_c:Q", shape=shape)]
+        off = _offscale(d, "lo", "hi", "beta_pp", lim)
+        if len(off):
+            off = off.assign(note=[f"off-scale: to {v:+.0f}" for v in off.true_end])
+            ob = alt.Chart(off).encode(y=y, x=alt.X("pos:Q", scale=xs), color=color)
+            layers += [
+                ob.transform_filter(f"datum.side == '{side}'").mark_point(
+                    shape=f"triangle-{arrow}", filled=True, size=80, opacity=1)
+                for side, arrow in [("high", "right"), ("low", "left")]] + [
+                ob.transform_filter("datum.side == 'high'").mark_text(
+                    align="right", dx=-9, dy=-7, fontSize=10, color="#333333").encode(
+                    text="note:N"),
+                ob.transform_filter("datum.side == 'low'").mark_text(
+                    align="left", dx=9, dy=-7, fontSize=10, color="#333333").encode(
+                    text="note:N")]
+        panels.append(alt.layer(*layers).properties(
+            title=alt.Title(ch, anchor="start", fontSize=12), width=width,
+            height=alt.Step(16)))
+    return alt.vconcat(*panels, spacing=14).resolve_scale(
+        x="shared", color="shared", shape="shared").properties(
+        title=alt.Title(title, anchor="start"))

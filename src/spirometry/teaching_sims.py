@@ -35,6 +35,7 @@ Toys, by the notes' section (§) and the chapter that uses them:
     did_regression     §16  ch 6   the interaction coefficient is the hand DiD
     composition        §18  ch 6   a shift in which controls are offered biases a pooled DiD
     se_layers          §18  ch 6   iid, robust and clustered SEs against the rerun wobble
+    cluster_lean       —    nb 07  one player who leans: plain vs player-clustered SE
     heterogeneity      §19  ch 6   a mix shift moves an averaged effect
 """
 import argparse
@@ -435,6 +436,43 @@ def se_layers(n_reruns=300, taste_sd=0.25, n_runs=4000, per_run=10, seed=18):
                 n_runs=n_runs, per_run=per_run, taste_sd=taste_sd)
 
 
+def mean_with_ses(player, y):
+    """A pick rate (the mean of 0/1 picks) with its plain SE, sqrt(sum r^2) / n, and its SE
+    clustered by player, sqrt(sum over players of (sum of the player's r)^2) / n."""
+    n = y.size
+    r = y - y.mean()
+    by_player = np.bincount(player, weights=r)
+    return dict(n=n, clusters=int(np.unique(player).size), estimate=y.mean(),
+                se_plain=np.sqrt(r @ r) / n, se_clustered=np.sqrt(by_player @ by_player) / n)
+
+
+def cluster_lean(G=1000, m=50, p=0.2, player_sd=0.1, K=50_000, d=0.2, seed=20):
+    """G players with m offers each, each player's own pick rate drawn around p. Then K more
+    offers four ways: spread over new typical players (K / m of them); all to one new player
+    with no lean (rate p); all to one new player who leans (rate p + d); all to an existing
+    player, at that player's rate + d (a lean inside a cluster already there)."""
+    rng = np.random.default_rng(seed)
+    rates = lambda k: np.clip(rng.normal(p, player_sd, k), 0, 1)
+    base_rate = rates(G)
+    base_player = np.repeat(np.arange(G), m)
+    base_y = (rng.random(G * m) < np.repeat(base_rate, m)).astype(float)
+
+    def add(player, rate):
+        y = (rng.random(player.size) < rate).astype(float)
+        return mean_with_ses(np.r_[base_player, player], np.r_[base_y, y])
+
+    g_new = K // m
+    rows = {"baseline": mean_with_ses(base_player, base_y),
+            "new typical players": add(np.repeat(np.arange(G, G + g_new), m),
+                                       np.repeat(rates(g_new), m)),
+            "one new player, no lean": add(np.full(K, G), np.full(K, p)),
+            "one new player who leans": add(np.full(K, G), np.full(K, p + d)),
+            "existing player who leans": add(np.zeros(K, int),
+                                             np.full(K, min(base_rate[0] + d, 1.0)))}
+    table = pd.DataFrame([dict(scenario=k, **v) for k, v in rows.items()])
+    return dict(table=table, G=G, m=m, p=p, player_sd=player_sd, K=K, d=d)
+
+
 # ------------------------------------------------------------------ §19 heterogeneity
 
 def heterogeneity(effect_low=0.08, effect_high=0.02, share_high=(0.30, 0.60), n=600_000,
@@ -601,6 +639,23 @@ def _rows(name, r):
         for q in ("n_reruns", "n_runs", "per_run"):
             add(q, r[q], "count", 0, q)
         add("taste_sd", r["taste_sd"], "number", 2, "sd of the taste")
+    elif name == "cluster_lean":
+        keys = dict(zip(r["table"].scenario, ("baseline", "new_players", "new_no_lean",
+                                              "new_lean", "existing_lean")))
+        for t in r["table"].itertuples():
+            k = keys[t.scenario]
+            add(f"{k}.n", t.n, "count", 0, f"{t.scenario}: offers")
+            add(f"{k}.clusters", t.clusters, "count", 0, f"{t.scenario}: players")
+            add(f"{k}.estimate", t.estimate, "ppu", 2, f"{t.scenario}: pick rate, points")
+            add(f"{k}.se_plain", t.se_plain, "ppu", 2, f"{t.scenario}: plain SE, points")
+            add(f"{k}.se_clustered", t.se_clustered, "ppu", 2,
+                f"{t.scenario}: clustered SE, points")
+        for q, key, kind, d in (("G", "players", "count", 0),
+                                ("m", "offers_per_player", "count", 0),
+                                ("K", "extra_offers", "count", 0), ("p", "p", "number", 2),
+                                ("player_sd", "player_sd", "number", 2),
+                                ("d", "lean", "number", 2)):
+            add(key, r[q], kind, d, q)
     elif name == "heterogeneity":
         add("effect_low_pp", r["effect_low"], "pp", 0, "true effect, low band")
         add("effect_high_pp", r["effect_high"], "pp", 0, "true effect, high band")
@@ -648,6 +703,8 @@ def _data(name, r):
     if name == "se_layers":
         return dict(se=pd.DataFrame(dict(estimator=list(r["se"]), se=list(r["se"].values()),
                                          true_wobble=r["true_wobble"])))
+    if name == "cluster_lean":
+        return dict(table=r["table"])
     if name == "heterogeneity":
         return dict(table=pd.DataFrame([dict(patch=p, band=b, effect=v)
                                         for p in ("first", "second")
@@ -658,7 +715,7 @@ def _data(name, r):
 TOYS = {f.__name__: f for f in [
     bernoulli_spread, sd_vs_se, lln_clt, small_samples, log_odds_push, fixed_bias,
     se_difference, buffs_nerfs, type_shock, toy_power, false_alarms, spillover, four_ways,
-    drift, two_columns, did_regression, composition, se_layers, heterogeneity]}
+    drift, two_columns, did_regression, composition, se_layers, cluster_lean, heterogeneity]}
 
 
 def run(out=None, quick=False, only=None):

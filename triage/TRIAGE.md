@@ -7174,3 +7174,85 @@ Git writes are blocked in this session, so the commit, push and PR are Phil's.
 Files: new `triage/scripts/z_carryover.py`; `triage/out_final/z_carryover_set.csv`,
 `z_part1.csv`, `z_part2.csv`, `z_part2_pairs.csv`, `z_part3.csv`. Changed: this section,
 `PLAN.md` (decision log), `README.md` (triage row).
+
+## Y. How the error bars were built (notebook 07) — TOOLING
+
+**TOOLING.** No fits on run data, no new estimates. `notebooks/07_error_bars.ipynb` is a
+scaffold for Phil's notebook on the error bars, from the plain SE to the two calibrations. It
+has loading and plotting code, plus markdown that defines terms and says what each cell shows.
+Each section (0–7) ends with an empty "Phil's reading" cell. Section 8 is three empty
+headings. The notebook is committed without outputs.
+
+**What it reads.** `results/pick_rate_did.csv`, `triage/out_final/{s_placebo_z, q_tau,
+g3_token_fits, g4_token_placebo}.csv`, the section Z tables `z_*.csv` and
+`export.PLACEBO_FACTORS_H3`. It reads them through `dashboard/error_bars.py` (new), which uses
+`diag_data`'s loaders, seal (`assert_open_frame` on every frame), privacy check, MP naming,
+`calibrated_se`, `weeks03`, `treated_z` and `robust_sd`. The token tables carry `se_tok`,
+`n_tokens` and `token_fe`, which the privacy rule refuses. They are read keeping only the
+columns used, with `se_tok` renamed `se_id` (clustered by uploader ID), and then pass the same
+checks. Section 2's numbers are simulations (`teaching_sims.se_layers`, `cluster_lean`).
+
+**Gate [computed]** (`error_bars.gate()`, `tests/test_notebook_07.py`). All pass:
+
+| Check | Expected | Got |
+|---|---|---|
+| Design effect se / se_hc, MP1 (all weeks) | median 1.035 (26), range 0.999–1.132 | same |
+| Design effect se / se_hc, MP2 (all weeks) | median 1.029 (17), range 0.993–1.196 | same |
+| Factors MP1 / MP2 | 4.10 / 2.67 | same |
+| τ MP1 / MP2 (pp) [95%] | 3.35 [2.95, 3.72] / 2.44 [2.15, 2.71] | same |
+| Placebo pairs | 217 / 246 | same |
+| \|z\| ≥ 4: raw / multiplicative / additive | 70, 43 / 0, 0 / 0, 0 | same |
+
+**G4 recomputed on `triage/out_final/` against TRIAGE G4 as printed (`triage/out/`)
+[computed].** These are different tables, so a difference is not a failure. Only the counts
+and three of the 24 other values match to the printed digit.
+
+| Statistic | All: printed / recomputed | MP1 | MP2 |
+|---|---|---|---|
+| n | 45 / 45 | 20 / 20 | 25 / 25 |
+| sd z, run / ID clusters | 2.13, 1.58 / 2.23, 1.58 | 2.48, 1.82 / 2.57, 1.79 | 1.84, 1.39 / 1.94, 1.41 |
+| robust sd z, run / ID | 2.10, 1.64 / 2.19, 1.63 | 2.65, 2.01 / 2.27, 1.83 | 1.82, 1.17 / 2.17, 1.74 |
+| \|z\| > 2, run / ID | 33%, 22% / 33%, 20% | 40%, 25% / 30%, 20% | 28%, 20% / 36%, 20% |
+| median se_id / se_run, placebos | 1.32 / 1.31 | 1.28 / 1.25 | 1.35 / 1.34 |
+| median se_id / se_run, real tweaks | 1.32 / 1.30 | 1.43 / 1.40 | 1.20 / 1.18 |
+
+**New toy [computed, simulation].** `teaching_sims.cluster_lean` (seed 20; G 1000 players × m
+50 offers, p 0.2, player sd 0.1, K 50,000 more offers, lean d 0.2). It returns n, clusters,
+estimate, plain SE and player-clustered SE for a baseline and four ways of adding K offers.
+Clustered SE in pp: baseline 0.35; new typical players 0.25; one new player with no lean
+0.27; one new player who leans 5.31; the lean inside an existing player 4.41. The plain SE
+stays between 0.13 and 0.18. This reproduces the 2026-12-02 toy (0.35 pp baseline, about 5
+pp with one leaning player). The test checks the pattern, not the digits. The toy is in the
+module docstring, `TOYS` and `teaching_sims.csv` (keys `toy.cluster_lean.*`).
+
+**Choices.**
+- Section 6's verdict-change list is TRIAGE S's seven (Anticipate, Collision Course,
+  Glitterstream, Patter v0.103.2, Refine Blade, Uproar, Unrelenting; tested), computed with
+  `diag_data.weeks03`. **Rarity is not shown**: no table the notebook may read has the treated
+  cards' rarity. Offers are the all-weeks `n_treated_offers`, the only offer count in
+  `pick_rate_did.csv`.
+- Section 1 uses the all-weeks fit, because `se_hc` exists only there (the notebook says so).
+- Section 7 shows Z's numbers as saved. Nothing else in the notebook uses them.
+
+**Checks.**
+- **Clean-kernel run: not done.** `jupyter nbconvert --execute` could not start a kernel in
+  the sandbox (binding the kernel's ports is not permitted). Instead every code cell ran in
+  order in one Python process (Agg backend): 18 code cells, 17 frames shown, about 5 s, no
+  errors. The 7 figures were rendered to a temp folder, checked by eye and deleted. Phil
+  should run the nbconvert command before relying on it.
+- No displayed frame has a column matching the privacy pattern (checked on the run, and in a
+  test).
+- The committed notebook has no outputs or absolute paths (tests).
+- Full `pytest tests`: 382 passed, 7 skipped, 28 failed and 20 errors. All 48 are
+  `PermissionError` on `reference/raw/` in the sandbox, the same set as after U–Z. It ran
+  through a symlinked copy, since collection at the root trips on `.spirometry_salt`. A first
+  run failed 19 more tests because the toy's keys `G` / `K` were not lower case, which
+  `spirometry.numbers` requires; they were renamed.
+
+**Pass 2 (2026-12-02):** markdown in the house style of notebooks 02–05; placeholders removed. Code cells are
+unchanged from pass 1 (`test_code_cells_unchanged_since_pass_1` freezes their hash). Section 8 is now "What these error bars
+don't capture". Readings are TRIAGE's own, quoted with section and tag. Cells re-run in order: 18 code cells, 4.5 s.
+
+**Files.** New: `notebooks/07_error_bars.ipynb`, `dashboard/error_bars.py`,
+`tests/test_notebook_07.py`. Changed: `src/spirometry/teaching_sims.py` (`cluster_lean`,
+`mean_with_ses`), `tests/test_teaching_sims.py`, `README.md`, `PLAN.md`, this section.

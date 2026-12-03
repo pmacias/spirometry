@@ -394,7 +394,7 @@ raw intervals), What nothing looks like (placebo z), Where the shake lives (plac
 of boundary), Dose-response (calibrated), Beta vs stable, Who's playing (ascension), Weekly
 effects, One card, Anticipation, About. No fits; gate passed (TRIAGE.md W); every page runs
 under AppTest on the real tables. Visual QA done (2026-12-01): `scripts/dashboard_snapshots.py`
-renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Local only; no deployment until the release checklist (Next
+renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Triage Y (2026-12-02): `notebooks/07_error_bars.ipynb`, a scaffold for Phil's notebook on how the error bars were built (sections 0–8, each ending in an empty "Phil's reading"), on the committed tables through `dashboard/error_bars.py`; gate passed; committed without outputs; not yet run in a Jupyter kernel (the sandbox can't bind the kernel's ports; every code cell ran in order in one process). Local only; no deployment until the release checklist (Next
 up 12) is done. The strength metric is not started. Not planned for field guide v2 (future
 work).*
 
@@ -1826,3 +1826,15 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   much); 0 of 17 MP2 verdicts change. No rule read "large part", so no open item is added.
   A SPIROMETRY.md line is proposed in TRIAGE Z, not applied. Section Y (notebook 07) is to
   show these results.
+- Error-bars notebook (triage Y, tooling, 2026-12-02; CC's choices, open to review): notebook 07
+  reads only the committed tables the prompt lists, through a new `dashboard/error_bars.py` that
+  uses `diag_data`'s loaders, seal and privacy checks, naming, calibrated SEs and robust sd. The
+  token tables (`g3_token_fits.csv`, `g4_token_placebo.csv`) have columns the privacy rule refuses,
+  so they are read keeping only the columns used, with `se_tok` renamed `se_id` (SE clustered by
+  uploader ID). Rarity is left out of section 6's verdict-change list, because no table the
+  notebook may read carries rarity for the treated cards. The offers shown there are all-weeks
+  `n_treated_offers`. G4 recomputed on `triage/out_final/` does not match TRIAGE G4's printed
+  `triage/out/` values (only the counts and three of the 24 other values match). Both are shown,
+  labelled. New toy `teaching_sims.cluster_lean` (seed 20): clustered SE 0.35 pp at baseline,
+  5.3 pp with one leaning new player holding half the offers. Its summary keys are lower-case
+  (`players`, `offers_per_player`, `extra_offers`, `lean`), as `spirometry.numbers` requires.

@@ -138,6 +138,26 @@ def test_no_taste_means_the_layers_agree():
     assert max(se.values()) / min(se.values()) < 1.1
 
 
+def test_one_leaning_player_dominates_the_clustered_se():
+    r = S.cluster_lean()
+    t = r["table"].set_index("scenario")
+    base = t.loc["baseline", "se_clustered"]
+    assert t.loc["baseline", "clusters"] == 1000 and t.loc["baseline", "n"] == 50_000
+    # more offers without a lean shrink the clustered SE, whether spread or in one player
+    for s in ("new typical players", "one new player, no lean"):
+        assert t.loc[s, "se_clustered"] < base
+    assert (t.loc["one new player, no lean", "se_clustered"]
+            < 1.5 * t.loc["new typical players", "se_clustered"])
+    # a leaning player holding half the offers grows it by more than 5x
+    for s in ("one new player who leans", "existing player who leans"):
+        assert t.loc[s, "se_clustered"] > 5 * base
+    # the plain SE barely notices
+    assert t.se_plain.max() / t.se_plain.min() < 1.6
+    # the clustered SE with one offer per cluster is the plain SE
+    one = S.mean_with_ses(np.arange(400), (np.arange(400) % 5 == 0).astype(float))
+    assert np.isclose(one["se_plain"], one["se_clustered"])
+
+
 def test_mix_shift_moves_the_average_not_the_bands():
     r = S.heterogeneity()
     f, s = r["first"], r["second"]

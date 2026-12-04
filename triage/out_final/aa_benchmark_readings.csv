@@ -1,0 +1,59 @@
+patch,spec,scenario,reading,n,share
+first,weeks -6..3,pure trend,unresolved (J interval spans two bands),132,0.66
+first,weeks -6..3,pure trend,not mostly jumps; T unresolved,68,0.34
+first,weeks -6..3,pure step,unresolved (J interval spans two bands),178,0.89
+first,weeks -6..3,pure step,mostly jumps,22,0.11
+first,weeks -6..3,noise only,undefined,118,0.59
+first,weeks -6..3,noise only,unresolved (J interval spans two bands),65,0.325
+first,weeks -6..3,noise only,not mostly jumps; T low,11,0.055
+first,weeks -6..3,noise only,not mostly jumps; T unresolved,5,0.025
+first,weeks -6..3,noise only,mostly jumps,1,0.005
+first,week 0 dropped,pure trend,unresolved (J interval spans two bands),148,0.74
+first,week 0 dropped,pure trend,not mostly jumps; T unresolved,52,0.26
+first,week 0 dropped,pure step,unresolved (J interval spans two bands),193,0.965
+first,week 0 dropped,pure step,mostly jumps,5,0.025
+first,week 0 dropped,pure step,not mostly jumps; T unresolved,1,0.005
+first,week 0 dropped,pure step,not mostly jumps; T low,1,0.005
+first,week 0 dropped,noise only,undefined,123,0.615
+first,week 0 dropped,noise only,unresolved (J interval spans two bands),58,0.29
+first,week 0 dropped,noise only,not mostly jumps; T low,15,0.075
+first,week 0 dropped,noise only,not mostly jumps; T unresolved,3,0.015
+first,week 0 dropped,noise only,mostly jumps,1,0.005
+second,weeks -6..3,pure trend,unresolved (J interval spans two bands),156,0.78
+second,weeks -6..3,pure trend,not mostly jumps; T unresolved,44,0.22
+second,weeks -6..3,pure step,unresolved (J interval spans two bands),193,0.965
+second,weeks -6..3,pure step,mostly jumps,4,0.02
+second,weeks -6..3,pure step,not mostly jumps; T low,3,0.015
+second,weeks -6..3,noise only,undefined,109,0.545
+second,weeks -6..3,noise only,unresolved (J interval spans two bands),73,0.365
+second,weeks -6..3,noise only,not mostly jumps; T low,10,0.05
+second,weeks -6..3,noise only,not mostly jumps; T unresolved,8,0.04
+second,week 0 dropped,pure trend,unresolved (J interval spans two bands),168,0.84
+second,week 0 dropped,pure trend,not mostly jumps; T unresolved,30,0.15
+second,week 0 dropped,pure trend,not mostly jumps; T low,2,0.01
+second,week 0 dropped,pure step,unresolved (J interval spans two bands),191,0.955
+second,week 0 dropped,pure step,not mostly jumps; T low,6,0.03
+second,week 0 dropped,pure step,mostly jumps,2,0.01
+second,week 0 dropped,pure step,not mostly jumps; T unresolved,1,0.005
+second,week 0 dropped,noise only,undefined,117,0.585
+second,week 0 dropped,noise only,unresolved (J interval spans two bands),67,0.335
+second,week 0 dropped,noise only,not mostly jumps; T low,11,0.055
+second,week 0 dropped,noise only,not mostly jumps; T unresolved,5,0.025
+fake,weeks -6..3,pure trend,unresolved (J interval spans two bands),130,0.65
+fake,weeks -6..3,pure trend,not mostly jumps; T unresolved,61,0.305
+fake,weeks -6..3,pure trend,not mostly jumps; mostly trends,9,0.045
+fake,weeks -6..3,pure step,unresolved (J interval spans two bands),173,0.865
+fake,weeks -6..3,pure step,mostly jumps,27,0.135
+fake,weeks -6..3,noise only,unresolved (J interval spans two bands),97,0.485
+fake,weeks -6..3,noise only,undefined,96,0.48
+fake,weeks -6..3,noise only,not mostly jumps; T low,4,0.02
+fake,weeks -6..3,noise only,not mostly jumps; T unresolved,3,0.015
+fake,week 0 dropped,pure trend,unresolved (J interval spans two bands),142,0.71
+fake,week 0 dropped,pure trend,not mostly jumps; T unresolved,54,0.27
+fake,week 0 dropped,pure trend,not mostly jumps; mostly trends,4,0.02
+fake,week 0 dropped,pure step,unresolved (J interval spans two bands),180,0.9
+fake,week 0 dropped,pure step,mostly jumps,20,0.1
+fake,week 0 dropped,noise only,undefined,117,0.585
+fake,week 0 dropped,noise only,unresolved (J interval spans two bands),76,0.38
+fake,week 0 dropped,noise only,not mostly jumps; T unresolved,4,0.02
+fake,week 0 dropped,noise only,not mostly jumps; T low,3,0.015

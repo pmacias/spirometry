@@ -322,6 +322,17 @@ run on the final tables, exploratory, outputs in `triage/out_final/r_*.csv`; no 
 or headline changes. Results in `triage/TRIAGE.md`; SPIROMETRY.md's open question 8 is updated
 with R's line and a revised Q passage, at Phil's direction (2026-11-11). Not committed (git
 not attempted, as instructed). Next: Phil reviews the section.*
+*Status (CC, 2026-12-03): triage section AA (jumps or trends across a release,
+`triage/scripts/aa_shape.py`) run on the final tables, exploratory, outputs in
+`triage/out_final/aa_*.csv`; rules confirmed by Phil before running (bands changed to 0.35 /
+0.65 first). The declared known-answer check failed; Phil changed the statistic to J =
+ExcVar(d) / ExcVar(beta) before any real result was read, and its new benchmark passes (low
+power). Readings: MP2 "mostly jumps", MP1 unresolved (all-offers pairs "mostly jumps"), fake
+patch "jumps come with card changes"; J > 1 because d and s × Delta are anti-correlated
+across pairs, so these are not clean splits. Dashboard page "Jump or trend" added. No factor,
+number, guide, `results/` or headline change. A SPIROMETRY.md line is proposed in TRIAGE AA,
+not applied. Not committed (git writes blocked in the sandbox). Next: Phil reviews the
+section.*
 *Status (CC, 2026-11-11): triage section S (an additive calibration of the DiD errors, a
 declared sensitivity check, `triage/scripts/s_additive.py`) run on the saved tables, outputs
 in `triage/out_final/s_*.csv`; no factor, number or headline changes. The additive model
@@ -394,7 +405,7 @@ raw intervals), What nothing looks like (placebo z), Where the shake lives (plac
 of boundary), Dose-response (calibrated), Beta vs stable, Who's playing (ascension), Weekly
 effects, One card, Anticipation, About. No fits; gate passed (TRIAGE.md W); every page runs
 under AppTest on the real tables. Visual QA done (2026-12-01): `scripts/dashboard_snapshots.py`
-renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Triage Y (2026-12-02): `notebooks/07_error_bars.ipynb`, a scaffold for Phil's notebook on how the error bars were built (sections 0–8, each ending in an empty "Phil's reading"), on the committed tables through `dashboard/error_bars.py`; gate passed; committed without outputs; not yet run in a Jupyter kernel (the sandbox can't bind the kernel's ports; every code cell ran in order in one process). Local only; no deployment until the release checklist (Next
+renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Triage Y (2026-12-02): `notebooks/07_error_bars.ipynb`, a scaffold for Phil's notebook on how the error bars were built (sections 0–8, each ending in an empty "Phil's reading"), on the committed tables through `dashboard/error_bars.py`; gate passed; committed without outputs; not yet run in a Jupyter kernel (the sandbox can't bind the kernel's ports; every code cell ran in order in one process). Triage AA (2026-12-03): page "Jump or trend" added after "Unchanged cards that moved" (a clickable strip of all placebo pairs by z, the selected pair's weekly gaps and fitted broken line; reads `aa_fits.csv`, `aa_weekly.csv`); card display names from `reference/patch_notes_cards.csv` on the two placebo pages; not yet checked by eye (vl-convert missing in the sandbox). Local only; no deployment until the release checklist (Next
 up 12) is done. The strength metric is not started. Not planned for field guide v2 (future
 work).*
 
@@ -1838,3 +1849,21 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   labelled. New toy `teaching_sims.cluster_lean` (seed 20): clustered SE 0.35 pp at baseline,
   5.3 pp with one leaning new player holding half the offers. Its summary keys are lower-case
   (`players`, `offers_per_player`, `extra_offers`, `lean`), as `spirometry.numbers` requires.
+- Jumps or trends (triage AA, exploratory, 2026-12-03). Phil confirmed the rules before
+  running, changing the step-share bands to 0.35 / 0.65. CC's choices, open to review:
+  - Week edges: each build's own current weeks within −6..8, dropped rather than binned.
+  - Broken-line SEs: a sandwich on the cells' full clustered covariance, with week −1 out; Phil
+    confirmed this, and naive SEs are kept beside them.
+  - Each pair is fit with its first tweak's window. Δ is measured on the saved fit's blocks.
+  - Fake pairs: 20 per character, seed 0, with Stardust and Summon Forth out.
+  - The event study is rebuilt from `did._subset(pseudo=...)`; src/ is untouched.
+  The declared known-answer check failed: the per-dataset step share is unstable when one
+  component is near zero. Phil then replaced it with J = ExcVar(d) / ExcVar(beta) and T, bands
+  on J then T, and a pass test of ≤ 5% wrong band. This was recorded in TRIAGE AA before any
+  real result was read. All variants pass that test, but most simulated datasets come out
+  unresolved. Outcomes: MP2 "mostly jumps" (J 4.42 [2.56, 7.64]), MP1 unresolved (1.47 [0.37,
+  2.87]), fake ÷ MP2 ExcVar(d) 0.10 [0.02, 0.23] ("jumps come with card changes"). Both readings
+  are qualified in TRIAGE AA: d and s × Δ are anti-correlated (−0.76 to −0.90), and the fake
+  windows' pre-week layout differs. Dashboard: page "Jump or trend"; `diag_data.display_name`
+  (patch-notes spelling, else title case with minor words lowercased) is now used on the
+  offenders page too.

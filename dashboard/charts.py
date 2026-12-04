@@ -163,11 +163,12 @@ def before_after(df, title):
                      *labels).properties(title=title, height=height)
 
 
-def weekly(df, title):
+def weekly(df, title, extra=()):
     """The card's gap to its controls by week from the release (week 0 = release week),
     relative to the last week before it (week -1, drawn as an open square at 0). Cells with
     a very wide interval are clipped at the axis (robust_limit) and marked with an arrowhead
-    and their true value. df: week, block, coef_pp, lo_pp, hi_pp, n_offers."""
+    and their true value. df: week, block, coef_pp, lo_pp, hi_pp, n_offers. extra: more
+    layers drawn on top, on the same axes (jump_trend_weekly's fitted line)."""
     color = alt.Color("block:N", title="Build",
                       scale=alt.Scale(domain=["before", "after"], range=[BEFORE, AFTER]),
                       legend=alt.Legend(labelExpr="datum.label == 'before' ? "
@@ -199,7 +200,7 @@ def weekly(df, title):
     text = release.mark_text(align="left", dx=4, dy=-6, color="#333333",
                              baseline="top").encode(x="week_x:Q", y=alt.value(0),
                                                     text="text:N")
-    layers = [_zero("y"), rule, text, bars, pts, ref]
+    layers = [_zero("y"), rule, text, bars, pts, ref, *extra]
     if len(off):
         off = off.assign(note=[f"{v:+.0f}" for v in off.true_end])
         ob = alt.Chart(off).encode(x="week_x:Q", y=alt.Y("pos:Q", scale=ys), color=color)
@@ -652,3 +653,59 @@ def forest_placebo(df, title, lim, x_title, cut_label, width=640):
     return alt.vconcat(*panels, spacing=14).resolve_scale(
         x="shared", color="shared", shape="shared").properties(
         title=alt.Title(title, anchor="start"))
+
+
+# ----------------------------------------------------------- jump or trend (triage AA)
+
+CHARACTER_COLOR = {"Defect": "#0072B2", "Ironclad": "#D55E00", "Necrobinder": "#009E73",
+                   "Regent": "#E69F00", "Silent": "#CC79A7"}
+FIT_LINE = "#000000"
+
+
+def jump_trend_strip(df, default_id, title):
+    """Every placebo pair as a dot on the raw-z axis, one row per patch × character (colour
+    repeats the row's character, so colour is never the only cue). A click selects a pair
+    (selection "pair", field pair_id; default_id selected at first). df: pair_id, row,
+    character, card, patch_name, z, beta_pp, d, trend_pp."""
+    sel = alt.selection_point(name="pair", fields=["pair_id"], on="click",
+                              value=[{"pair_id": default_id}])
+    rank = df.groupby("row").cumcount()
+    df = df.assign(jitter=((rank * 0.618034) % 1.0) - 0.5)       # deterministic spread
+    chars = [c for c in CHARACTER_COLOR if c in set(df.character)]
+    color = alt.Color("character:N", title="Character",
+                      scale=alt.Scale(domain=chars, range=[CHARACTER_COLOR[c] for c in chars]))
+    lim = nice_limit(float(np.nanmax(np.abs(df.z))) * 1.02) if len(df) else 1.0
+    tooltip = [alt.Tooltip("card:N"), alt.Tooltip("character:N"),
+               alt.Tooltip("patch_name:N", title="patch"),
+               alt.Tooltip("z:Q", title="z (raw)", format="+.2f"),
+               alt.Tooltip("beta_pp:Q", title="beta (pp)", format="+.2f"),
+               alt.Tooltip("d:Q", title="step d (pp)", format="+.2f"),
+               alt.Tooltip("trend_pp:Q", title="trend s × Δ (pp)", format="+.2f")]
+    pts = alt.Chart(df).mark_point(filled=True, opacity=0.85).encode(
+        x=alt.X("z:Q", title="placebo z, raw (clustered SE), weeks 0-3",
+                scale=alt.Scale(domain=[-lim, lim], nice=False)),
+        y=alt.Y("row:N", title=None, sort=sorted(df.row.unique())),
+        yOffset=alt.YOffset("jitter:Q", scale=alt.Scale(domain=[-0.9, 0.9])),
+        color=color,
+        size=alt.condition(sel, alt.value(170), alt.value(36)),
+        stroke=alt.condition(sel, alt.value("#000000"), alt.value(None)),
+        strokeWidth=alt.condition(sel, alt.value(2), alt.value(0)),
+        tooltip=tooltip).add_params(sel)
+    return alt.layer(_zero("x"), pts).properties(title=title,
+                                                  height=34 * df.row.nunique() + 40)
+
+
+def jump_trend_weekly(cells, line, title):
+    """weekly()'s chart (gap to controls by week, 95% clustered intervals, dashed line at the
+    release) with the pair's fitted broken line on top: one segment before the release and
+    one from week 0. line: week, fit_pp, side."""
+    if line is None or not len(line):
+        return weekly(cells, title)
+    lim = nice_limit(robust_limit(cells.lo_pp, cells.hi_pp, cells.coef_pp))
+    ln = line.assign(week_x=line.week.astype(float), fit_c=line.fit_pp.clip(-lim, lim))
+    fit = alt.Chart(ln).mark_line(color=FIT_LINE, strokeWidth=1.5, opacity=0.8).encode(
+        x="week_x:Q", y=alt.Y("fit_c:Q", scale=alt.Scale(domain=[-lim, lim], nice=False)),
+        detail="side:N",
+        tooltip=[alt.Tooltip("week:Q"), alt.Tooltip("fit_pp:Q", title="fitted line (pp)",
+                                                    format="+.2f")])
+    return weekly(cells, title, extra=(fit,))

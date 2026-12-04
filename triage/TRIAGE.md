@@ -7256,3 +7256,391 @@ don't capture". Readings are TRIAGE's own, quoted with section and tag. Cells re
 **Files.** New: `notebooks/07_error_bars.ipynb`, `dashboard/error_bars.py`,
 `tests/test_notebook_07.py`. Changed: `src/spirometry/teaching_sims.py` (`cluster_lean`,
 `mean_with_ses`), `tests/test_teaching_sims.py`, `README.md`, `PLAN.md`, this section.
+
+## AA. Jumps or trends: the shape of the placebo spread across a release — EXPLORATORY
+
+**EXPLORATORY.** Proposed by Phil on 2026-12-03 after plotting the weekly gap to controls of
+section O's top 25 placebo misses (`o_top_weekly.csv`). The question: is the placebo spread
+mostly jumps at the release, or steady trends through it? Nothing here changes the
+calibration factors, the numbers module, the guide or any headline result. Script:
+`triage/scripts/aa_shape.py`; tables in `triage/out_final/aa_*.csv`.
+
+**Why (context, not a reading).** The top-25 plot shows most of those cards flat before the
+release and jumping 4–10 pp at week 0; a few ramp through it; the three MP2 cards in the top
+25 spike at week 0 and fade by week 2–3. Those 25 were selected on their weeks 0–3 move, so
+they can't say what share of all 463 pairs look like this. N measured within-build drift
+(its test 1 "can't see steps") and left at least 6 pp² of MP1's placebo excess variance
+unexplained, "where any step would sit". I's fake patch (v0.103.2 → v0.103.3, no card
+changes) reproduced the MP2 placebo spread.
+
+### Rules, written before running (confirmed by Phil on 2026-12-03, with one change)
+
+Filed here before any AA fit or statistic was computed. Git writes are blocked in this
+session, so no commit timestamps this order; the claim rests on this note.
+
+- **Step share per patch** (part 3, all pairs, weeks −6..3): **≥ 0.65** the placebo spread is
+  mostly jumps at the release; **0.35–0.65** mixed; **≤ 0.35** mostly steady trends; an
+  interval spanning two bands: unresolved. The week-0-dropped version is reported beside it;
+  if it lands in a different band, say so and call the result unresolved.
+  *Change by Phil, 2026-12-03, before any AA result existed:* the prompt's bands were ≥ 0.7 /
+  0.3–0.7 / ≤ 0.3; Phil made them symmetric at 0.65 / 0.35 when confirming the rules.
+- **Fake patch** (part 4): ExcVar(d) at the fake release ≥ 70% of MP2's: releases produce jumps
+  whether or not cards change; ≤ 30%: jumps come with card changes; between, or intervals
+  spanning both: unresolved.
+- **Known-answer check** (part 3) failing overrides the rules: if the pure-trend or pure-step
+  simulation misses its expected share (0 or 1) by more than 0.15, report and give no reading.
+- This section does **not** identify causes (spillover, non-card content, who plays at a
+  release). Phil's create-card hypothesis for Pillar of Creation is open item 3, not tested
+  here.
+
+Choices made in applying the prompt, also before running (week edges, SEs and names confirmed
+by Phil, 2026-12-03; Δ, placebo scale, spike and fade and the page placement are CC's):
+- **Week edges.** In the event study, treated and control offers outside each build's own
+  current-stable weeks (old-build stragglers) or outside weeks −6..8 are dropped before the
+  fit, not binned into the end weeks as `did.fit_event_study` does.
+- **SEs of s and d.** Point estimates use the prompt's 1/se² weights. Week −1 is not a point
+  in the broken-line fit (it is 0 by construction, with no variance); the intercept absorbs the
+  reference. Every other weekly coefficient shares the reference week's noise, so SE(s),
+  SE(d) and cov(s, d) come from the full clustered covariance of the weekly cells (a sandwich
+  around the weighted fit). The naive weighted-fit SEs are reported beside them in
+  `aa_fits.csv`. The known-answer simulation draws its noise from the same full covariance.
+  chi²/df is from the generalized least squares fit with that covariance (chi²(n − 3) under
+  the model).
+- **The pair's fit.** As O and N: each pair is fit with its first tweak's window row
+  (`did.placebo_pairs`' `card_patch_id`); the saved pair z averages tweaks that differ only in
+  which real treated card is left out. `did.fit_event_study` has no pseudo-card option, so the
+  event study is rebuilt in the script from `did._subset(pseudo=...)` and
+  `did._fixed_effects` (as G3; `src/` is not edited).
+- **Δ** (per pair): the pseudo card's mean offer time after minus before, in weeks, on the
+  saved placebo fit's own blocks (stragglers in the before block, after weeks 0–3), as N
+  computed it per window, so s × Δ is the trend part of that fit's β. The same on own-build
+  weeks only is reported beside it.
+- **Placebo scale** in the known-answer simulation: s or d drawn normal with variance equal
+  to the saved placebos' excess variance of β for the patch (s divided by the pair's Δ).
+- **Fake-patch rule, how the interval is read** (CC's, mirroring the step-share rule): the
+  ratio ExcVar(d) fake ÷ MP2, with a 95% interval from resampling pseudo cards in each
+  independently. "Releases produce jumps" needs the interval's lower end ≥ 0.70; "jumps come
+  with card changes" needs its upper end ≤ 0.30; anything else is unresolved. Fake pairs: per
+  character, the unchanged cards of the v0.103.2 → v0.103.3 frame with ≥ 51 offers (placebo_h3's
+  min_offers) in each block (after weeks 0–3, known ascension, all offers), Stardust and Summon
+  Forth out (as I), up to 20 sampled with `default_rng([0, crc32(key)])`, key
+  `FAKE:<color>:v0.103.2->v0.103.3`; β from the placebo model with `max_week_after=3`.
+- **Intervals** in part 3: 2,000 resamples of pseudo cards within patch (a card with an
+  all-offers and an upgraded-offers pair is one cluster), seed 20261203, percentile.
+- **Spike and fade** (part 5): gap = the event-study coefficient (relative to week −1); weeks
+  4–5 are not used by the definition as written.
+- **Dashboard.** A new page, "Jump or trend", after "Unchanged cards that moved" (CC's call).
+  Card display names, not title-cased IDs ("Pillar of Creation", "Monarch's Gaze"), from
+  `reference/patch_notes_cards.csv` (open builds only) where it has the card; otherwise title
+  case with of / and / the / in / a / to lowercased after the first word. The card list
+  itself (`reference/raw/cards.json`) is closed to this session.
+
+### Known-answer check (part 3), run before any real broken-line fit was read [computed]
+
+Run 2026-12-03 after parts 1 and 4 and before part 2. Table `aa_benchmark.csv`: 200 simulated
+datasets per patch, spec and scenario. Each simulated pair keeps a real pair's weekly cells,
+full clustered covariance and Δ; only the coefficients are simulated. The scale is the saved
+placebos' excess variance of β: 11.78 pp² MP1, 6.70 MP2, 3.57 for the fake pairs.
+
+| Patch | Spec | Scenario | Expected share | Mean share over sims [2.5%, 97.5%] | Sims with no share | Mean ExcVar d / trend (pp²) |
+|---|---|---|---|---|---|---|
+| MP1 | weeks −6..3 | pure trend | 0 | −0.63 [−5.08, 0.44] | 24 | −0.41 / 10.23 |
+| MP1 | weeks −6..3 | pure step | 1 | 6.78 [0.69, 15.72] | 25 | 11.43 / 0.23 |
+| MP1 | week 0 dropped | pure trend | 0 | −0.84 [−10.06, 0.59] | 55 | 0.51 / 10.18 |
+| MP1 | week 0 dropped | pure step | 1 | 1.21 [0.61, 3.71] | 51 | 12.13 / 0.21 |
+| MP2 | weeks −6..3 | pure trend | 0 | −0.50 [−8.51, 0.62] | 54 | 0.29 / 6.30 |
+| MP2 | weeks −6..3 | pure step | 1 | 1.50 [0.37, 5.67] | 49 | 6.95 / 0.08 |
+| MP2 | week 0 dropped | pure trend | 0 | −0.09 [−3.52, 0.76] | 92 | −2.06 / 5.68 |
+| MP2 | week 0 dropped | pure step | 1 | 0.89 [0.04, 2.37] | 86 | 6.33 / −0.41 |
+| fake | weeks −6..3 | pure trend | 0 | −0.13 [−1.50, 0.33] | 2 | 0.01 / 3.49 |
+| fake | weeks −6..3 | pure step | 1 | 1.66 [0.78, 2.42] | 1 | 3.60 / 0.00 |
+| fake | week 0 dropped | pure trend | 0 | −0.81 [−2.54, 0.37] | 0 | −0.09 / 3.68 |
+| fake | week 0 dropped | pure step | 1 | 1.13 [0.76, 2.73] | 3 | 3.62 / 0.05 |
+
+"No share" = ExcVar(d) + ExcVar(s × Δ) ≤ 0 in that simulation. Noise-only rows are in the table.
+
+**Outcome: the check fails.** The pure-trend or pure-step case misses its expected share by more
+than 0.15 in every patch and spec, so under the rules **no reading is given and the step-share
+and fake-patch rules are not applied.** Parts 2, 3 and 5 were not run on the real
+coefficients at this point; the next step is Phil's.
+
+What failed, and what didn't [computed numbers; inferred mechanism]:
+- **The components are recovered on average.** Under a pure step, mean ExcVar(d) is 11.4 / 6.9
+  / 3.6 pp² against a truth of 11.8 / 6.7 / 3.6, and the trend part is near 0. Under a pure
+  trend the trend part is 10.2 / 6.3 / 3.5 and ExcVar(d) is near 0. One exception is MP2 with
+  week 0 dropped: there ExcVar(d) averages −2.1 pp² under a pure trend. That leaves two
+  pre-release weeks and three after, so d and s are close to collinear.
+- **The ratio is what fails.** The component that should be zero still has a sampling spread
+  of several pp². That pushes the denominator toward 0 or below in 12–46% of MP1/MP2
+  simulations, and a single dataset's share often lands far outside [0, 1]. The real data are
+  one such dataset.
+- **My summary of the simulations was not declared.** I averaged the per-simulation shares,
+  which the tails dominate. The share of the mean components (ExcVar d over the sum of both
+  mean components) gives 0.98–0.99 for the pure step and −0.04 to 0.05 for the pure trend in
+  every patch on weeks −6..3. With week 0 dropped, MP2's pure trend gives −0.57, so that
+  version fails either way. Neither summary changes the main fact: the single-dataset
+  95% ranges above span every band.
+
+### Post-check change by Phil (2026-12-03), made after the failed check and before any real result was read
+
+Phil had read no real AA result: no broken-line fit, step share or excess variance on the
+real coefficients. The failed check above is kept in full. Copied here before any code
+change:
+
+- **Statistic.** Jump fraction **J = ExcVar(d) / ExcVar(β)** and trend fraction **T =
+  ExcVar(s × Δ) / ExcVar(β)**, with ExcVar(β) from the same pairs. 95% intervals by
+  resampling pseudo cards, as before. Both are reported, plus the covariance term. The step
+  share is still reported, descriptively.
+- **Bands (symmetric, on J):** J ≥ 0.65 mostly jumps; 0.35–0.65 mixed; J ≤ 0.35 not mostly
+  jumps. In that last case, read T the same way: T ≥ 0.65 mostly trends. An interval
+  spanning two bands is unresolved. Fake-patch rule unchanged (70% / 30% of MP2's ExcVar(d)).
+- **New pass test for the benchmark**, replacing "mean within 0.15": the full procedure,
+  intervals and bands included, is run on each simulated dataset. Per patch and variant,
+  report how often each reading comes up under a pure step and a pure trend. It **passes** if
+  the wrong band (pure step reading "not mostly jumps", or pure trend reading "mostly
+  jumps") comes up in **≤ 5%** of simulations. The correct-band rate (the power) is reported
+  with no threshold.
+- **Week 0 dropped:** the "different band means unresolved" rule applies only to variants
+  that pass the benchmark. MP2 week-0-dropped is reported descriptively, and flagged as not
+  identifiable if it fails (two pre-release weeks).
+- **A variant that still fails** is reported descriptively only (option 1).
+
+How I apply it (CC's, written before running):
+- In the simulation each pair's β is the true component (s × Δ under a pure trend, d under
+  a pure step, 0 for noise only) plus normal noise with the pair's saved SE. That noise is
+  drawn independently of the weekly cells' noise, although in the real data both come from
+  the same offers.
+- Each simulated dataset gets the same 2,000 cluster resamples as the real data (frequency
+  weights over pseudo cards). 200 datasets per patch, variant and scenario.
+- "Correct band" under a pure trend is reported two ways: "not mostly jumps" with any T, and
+  "not mostly jumps; mostly trends".
+
+### Results
+
+### Answer
+
+**Under the post-check rule, MP2's placebo spread reads "mostly jumps at the release" and MP1's
+is unresolved. MP1's all-offers pairs read "mostly jumps".** The fake patch's ExcVar(d) is 10% of
+MP2's [2%, 23%], which the fake-patch rule reads as **"jumps come with card changes"**. Neither
+reading is clean. J lands far above 1 (MP2 4.4), because the step d and the trend part s × Δ
+are strongly negatively correlated across pairs (−0.76 to −0.90). They don't split β's excess
+into two shares. The benchmark never simulated that case, and its power is low: a pure step
+reads "mostly jumps" in only 2–14% of simulations. The fake-patch comparison sets windows with
+5 pre-release weeks against MP2's 2, and MP2's d moves with its slope. So both readings are the
+declared rules applied mechanically, not a measured split. [computed outcomes; reading inferred]
+
+### Declared outcomes [computed]
+
+| Rule | Numbers | Outcome |
+|---|---|---|
+| Known-answer check, as first declared (mean step share within 0.15) | misses in every patch and spec (table above) | **failed**: no reading under the original rules |
+| Post-check benchmark (wrong band ≤ 5%) | worst wrong-band rate 3.5% (MP2 week 0 dropped, pure step); all 6 patch × spec variants ≤ 5% | **passes**, all variants |
+| J, MP1, all pairs, weeks −6..3 | J 1.47 [0.37, 2.87]; T 0.48 [−0.10, 1.12] | **unresolved** (J interval spans two bands) |
+| J, MP2, all pairs, weeks −6..3 | J 4.42 [2.56, 7.64]; T 1.45 [0.25, 3.85] | **mostly jumps** |
+| Week 0 dropped, MP1 | J 1.55 [0.16, 2.95] | unresolved, the same reading as the primary |
+| Week 0 dropped, MP2 (passes the benchmark, so the rule applies) | J 8.68 [4.71, 16.40] | mostly jumps, the same as the primary, so it stands |
+| Fake patch: ExcVar(d) fake ÷ MP2 | 0.098 [0.019, 0.227] (week 0 dropped: 0.106 [0.037, 0.236]) | **jumps come with card changes** (upper end ≤ 0.30) |
+
+### Checks [computed]
+
+- **Gates** (`--check`): `s_placebo_z.csv` has 217 / 246 pairs and matches
+  `did.placebo_pairs(placebo_h3)` row for row. Refits of four saved placebo rows (both
+  patches, all-offers and upgraded) reproduce the saved z (|Δz| ≤ 3e-9). pyfixest's stored
+  covariance equals the clustered SEs on its diagonal (checked on every fit).
+- **Against `o_top_weekly.csv`:** all 25 pairs, 217 cells in weeks −6..3 on their own builds.
+  Card offers are identical, card and control rates agree to 1e-16, and control counts are equal.
+- **Arithmetic:** ExcVar(d) + ExcVar(s × Δ) + 2 ExcCov lands within 0.1 / 0.8 / 0.0 pp² of
+  ExcVar(β) on weeks −6..3 (MP1 / MP2 / fake), and 0.2–6.4 pp² off with week 0 dropped. d + s ×
+  Δ correlates +0.95 to +0.99 with the saved β on weeks −6..3.
+- **Δ, recomputed per pair:** mean 3.97 weeks MP1, 3.00 MP2 (N: 3.96, 3.00), 4.76 fake. On
+  own-build weeks: 4.07, 3.13, 4.80.
+- **SEs:** the sandwich SE of d is a median 0.65–0.74 × the naive weighted SE, as expected,
+  since the shared week −1 noise goes into the intercept. Lack of fit (GLS χ²/df) has median
+  1.30 / 1.09 / 1.49.
+- 1,126 broken-line fits (563 pairs × 2 specs), none failed. Weeks used per pair: MP1 4 before
+  and 4 after (3 with week 0 dropped); MP2 2 and 4; fake 5 and 3 (v0.103.3 was current for
+  weeks 0–2 only, and week 2 has 6 days).
+
+### Part 1. Weekly cells [computed]
+
+`aa_weekly.csv` (6,456 rows, 563 pairs: 463 placebo + 100 fake): coefficient and clustered SE
+(pp), offers, the card's pick rate, the controls' mean card rate and pooled rate, and the
+card's mean offer time per cell. The reference cell is kept with coefficient 0.
+`aa_cov.csv`: the clustered covariance of each pair's cells in weeks −6..3. `aa_pairs.csv`:
+Δ both ways, the saved β / SE / z, and offers per block. Weeks present: MP1 −5..6, MP2 −3..8,
+fake −6..2.
+
+### Part 2. Broken-line fits [computed]
+
+`aa_fits.csv`, one row per pair and spec. Excess variances in pp², over all pairs:
+
+| Patch | Spec | Pairs | ExcVar β | ExcVar d | ExcVar s × Δ | ExcCov | corr(d, s × Δ) |
+|---|---|---|---|---|---|---|---|
+| MP1 | weeks −6..3 | 217 | 11.78 | 17.30 | 5.66 | −5.64 | −0.76 |
+| MP1 | week 0 dropped | 217 | 11.78 | 18.21 | 1.63 | −2.74 | −0.81 |
+| MP2 | weeks −6..3 | 246 | 6.70 | 29.60 | 9.72 | −15.92 | −0.90 |
+| MP2 | week 0 dropped | 246 | 6.70 | 58.18 | 17.80 | −31.44 | −0.95 |
+| fake | weeks −6..3 | 100 | 3.57 | 2.90 | 6.88 | −3.10 | −0.75 |
+| fake | week 0 dropped | 100 | 3.57 | 6.16 | 8.36 | −5.38 | −0.79 |
+
+ExcVar β recomputed: 11.78 / 6.70, against N's 11.8 / 6.7.
+
+### Part 3. Jump and trend fractions [computed]
+
+`aa_share.csv`. Rows show J, T [95%] and the reading under the post-check rule. The step share
+is in the table, descriptive only.
+
+| Patch | Spec | Subset | Pairs | J [95%] | T [95%] | Reading |
+|---|---|---|---|---|---|---|
+| MP1 | −6..3 | all | 217 | 1.47 [0.37, 2.87] | 0.48 [−0.10, 1.12] | unresolved |
+| MP1 | −6..3 | all-offers | 197 | 1.60 [1.24, 2.08] | 0.64 [0.45, 0.90] | mostly jumps |
+| MP1 | −6..3 | \|z\| ≥ 4 | 70 | 1.04 [0.69, 1.50] | 0.29 [0.16, 0.44] | mostly jumps |
+| MP2 | −6..3 | all | 246 | 4.42 [2.56, 7.64] | 1.45 [0.25, 3.85] | mostly jumps |
+| MP2 | −6..3 | all-offers | 206 | 4.10 [3.56, 4.75] | 0.73 [0.56, 0.94] | mostly jumps |
+| MP2 | −6..3 | \|z\| ≥ 4 | 43 | 3.28 [2.67, 3.92] | 0.47 [0.30, 0.65] | mostly jumps |
+| fake | −6..3 | all (= all-offers) | 100 | 0.81 [0.18, 1.67] | 1.93 [1.11, 2.78] | unresolved |
+| fake | −6..3 | \|z\| ≥ 4 | 12 | 0.39 [−0.09, 1.12] | 1.75 [0.61, 3.18] | unresolved |
+| MP1 | week 0 out | all | 217 | 1.55 [0.16, 2.95] | 0.14 [−0.61, 0.83] | unresolved (same as primary) |
+| MP1 | week 0 out | all-offers | 197 | 1.32 [0.95, 1.75] | 0.49 [0.31, 0.73] | mostly jumps (same) |
+| MP1 | week 0 out | \|z\| ≥ 4 | 70 | 1.00 [0.55, 1.55] | 0.25 [0.12, 0.40] | unresolved (differs from the primary: unresolved) |
+| MP2 | week 0 out | all | 246 | 8.68 [4.71, 16.40] | 2.66 [0.39, 7.33] | mostly jumps (same) |
+| MP2 | week 0 out | all-offers | 206 | 6.83 [5.67, 8.24] | 1.51 [1.12, 1.98] | mostly jumps (same) |
+| MP2 | week 0 out | \|z\| ≥ 4 | 43 | 5.11 [4.04, 6.12] | 0.92 [0.62, 1.21] | mostly jumps (same) |
+| fake | week 0 out | all | 100 | 1.73 [0.66, 3.41] | 2.35 [1.39, 3.44] | mostly jumps (differs from the primary: unresolved) |
+
+Step share, descriptive: MP1 0.75 [0.65, 1.10], MP2 0.75 [0.65, 0.93], fake 0.30 [0.11, 0.44]
+(weeks −6..3, all pairs).
+
+Benchmark under the post-check test (`aa_benchmark_bands.csv`, readings per simulation in
+`aa_benchmark_readings.csv`; 200 simulations each):
+
+| Patch | Spec | Pure step: wrong / correct / unresolved | Pure trend: wrong / "not mostly jumps" / "mostly trends" | Passes |
+|---|---|---|---|---|
+| MP1 | −6..3 | 0.0% / 11.0% / 89.0% | 0.0% / 34.0% / 0.0% | yes |
+| MP1 | week 0 out | 1.0% / 2.5% / 97.0% | 0.0% / 26.0% / 0.0% | yes |
+| MP2 | −6..3 | 1.5% / 2.0% / 96.5% | 0.0% / 22.0% / 0.0% | yes |
+| MP2 | week 0 out | 3.5% / 1.0% / 96.0% | 0.0% / 16.0% / 0.0% | yes |
+| fake | −6..3 | 0.0% / 13.5% / 86.5% | 0.0% / 35.0% / 4.5% | yes |
+| fake | week 0 out | 0.0% / 10.0% / 90.0% | 0.0% / 29.0% / 2.0% | yes |
+
+Median J under a pure step: 1.07 / 0.92 / 0.80 / 0.76 / 1.00 / 0.96 (rows in order); under a pure
+trend −0.07 to 0.01 (−0.27 / −0.37 with week 0 dropped). The procedure is unbiased enough to
+pass, but most single datasets come out unresolved.
+
+Reading. [inferred]
+- **J above 1 is the main fact, not the band.** In every patch d and s × Δ move against each
+  other across pairs. A card whose weekly gaps jump at week 0 and then fade gets a large d
+  and a negative slope, so each component has more excess variance than β, and the
+  covariance takes it back. MP2's fit has two pre-release weeks, so its slope comes mostly
+  from weeks 0–3 and the effect is strongest there (corr −0.90; −0.95 with week 0 out). The
+  benchmark drew d and s independently, so it measured the procedure on data unlike these.
+  "Mostly jumps" for MP2 is the rule as declared, and it says the jump part is large. It does
+  not say jumps are 65% or more of the spread.
+- **MP1 hinges on the 20 upgraded-offers pairs.** On the 197 all-offers pairs J is 1.60 [1.24,
+  2.08], resolved; with the thin upgraded-offers fits added the interval reaches 0.37.
+- **The fake-patch rule's "jumps come with card changes" is confounded with layout.** The fake
+  windows have five pre-release weeks; MP2's have two, and its ExcVar(d) is inflated by the
+  d–slope tradeoff (above). As arithmetic, fake ÷ MP1 (four pre-weeks) is 2.90 / 17.30 = 0.17,
+  also low. The fake's own step share (0.30) and its J interval (0.18 to 1.67) do not single
+  out jumps. So the fake release shows less jump than MP1 or MP2, by these numbers, with this
+  caveat. [the 0.17 is post hoc arithmetic]
+
+### Part 4. Fake patch [computed]
+
+100 pairs (20 per character of 78–80 eligible), v0.103.2 → v0.103.3, Stardust and Summon
+Forth out, β from the placebo model at weeks 0–3. The after block has weeks 0, 1 and 2 (6
+days), and the broken line uses weeks −6..−2 and 0..2. ExcVar β 3.57 pp², about half of MP2's
+6.70. Its J, T and the ratio to MP2 are in the tables above. Spike and fade can't be computed
+(no week 3).
+
+### Part 5. Shape counts (descriptive, no rule) [computed]
+
+`aa_shape_counts.csv`. "Spike and fade" = |mean gap weeks 2–3| < ½ |gap week 0|, with the week-0
+sign equal to d's.
+
+| Patch | All pairs | \|z\| ≥ 4 |
+|---|---|---|
+| MP1 | 51 of 217 (24%) | 7 of 70 (10%) |
+| MP2 | 84 of 246 (34%) | 18 of 43 (42%) |
+| fake | not computable (no week 3) | |
+
+Sign of d (up / down): MP1 101 / 116, MP2 118 / 128, fake 55 / 45. By character, MP1: Ironclad
+17 / 18, Necrobinder 23 / 21, Regent 28 / 28, Silent 33 / 49. MP2: Defect 21 / 23, Ironclad 21 / 13,
+Necrobinder 27 / 26, Regent 31 / 44, Silent 18 / 22. Fake: Regent 15 / 5; the others 9–11 each
+way. No test is applied. These count noise along with steps, so a 50/50 split is what pure
+noise gives.
+
+### Part 6. Dashboard page "Jump or trend" [computed]
+
+New page after "Unchanged cards that moved" (`views.jump_trend`, url `jump-or-trend`). A strip
+shows all 463 placebo pairs on the raw-z axis, one row per patch × character, coloured by
+character (Okabe-Ito; the row already names the character, so colour is never the only cue).
+A checkbox adds the 100 fake pairs. Clicking a dot (Altair point selection, `on_select`)
+shows that pair's weekly gaps below: 95% clustered intervals, an open square at week −1, a
+dashed line at the release and the fitted broken line (weeks −6..3). A line under the chart
+gives β, z, d, s, Δ, s × Δ and χ²/df. Hover on a dot: card, character, patch, z, β, d, s × Δ.
+The default selection is the largest |z| in MP1, Pillar of Creation (Regent): β +9.69 pp, d
++6.18 (SE 1.76), s × Δ +3.28. The page reads `aa_fits.csv` and `aa_weekly.csv` only, with the
+header, terms (two new glossary entries: broken line, trend part), how-to-read, source, seal
+and privacy checks of its frames, and the About page's table list.
+
+Card names: display names, not title-cased IDs. `diag_data.display_name` takes the spelling
+from `reference/patch_notes_cards.csv` (open builds only), which names 97 of the 312 placebo
+cards (Pillar of Creation, Monarch's Gaze, Sic 'Em). The other 215 use title case with minor
+words lowercased (Dodge and Roll); an apostrophe the patch notes don't supply can't be
+recovered. The card list itself (`reference/raw/cards.json`) is closed to this session. The
+same helper now names cards on "Unchanged cards that moved" and in "What nothing looks
+like"'s example line; `test_offenders_counts_and_identities` expects "Pillar of Creation".
+Notebook 07 (`dashboard/error_bars.py`) still uses `data.card_name`; it is unchanged.
+
+Not checked by eye: `vl-convert-python` is missing and `streamlit run` can't bind a port in
+the sandbox, so the charts were checked through AppTest and their specs.
+
+### What this does not settle
+
+- **Causes.** Spillover, non-card content and who plays at a release are all consistent with a
+  step. Phil's create-card hypothesis for Pillar of Creation (open item 3) is not tested here.
+  The default pair on the page is the place to start by hand.
+- **The split itself.** With d and s × Δ this anti-correlated, a two-way split of β's excess
+  variance isn't identified by a broken line on these few weeks, least of all in MP2 (two pre
+  weeks). A design with more pre-release weeks, or a shape model with a decay after the
+  jump, would be needed. [inferred]
+- **The benchmark's power.** Even with the procedure passing, a pure step resolves as "mostly
+  jumps" in 2–14% of simulated datasets. A resolved real reading came from J intervals far above
+  1, outside anything simulated.
+- **The fake comparison** is one window with a different pre/after layout, as in I.
+- All of this is exploratory, and the rules were changed once after a failed check (recorded
+  above, before any real result was read).
+
+### Suggested SPIROMETRY.md edit (text only, not applied)
+
+Under "Placebo calibration of the DiD errors", after the carryover paragraph (if applied):
+
+> **Jumps or trends** (triage AA, exploratory, weeks −6..3 event studies of all 463 placebo
+> pairs; `triage/scripts/aa_shape.py`, `triage/out_final/aa_*.csv`): a broken line per pair
+> (slope s through the release, step d at week 0). Under the post-check rule MP2's placebo
+> spread reads "mostly jumps" (J = ExcVar(d) / ExcVar(β) 4.42 [2.56, 7.64]) and MP1's is
+> unresolved (1.47 [0.37, 2.87]; all-offers pairs 1.60 [1.24, 2.08]). J above 1 reflects d and
+> s × Δ moving against each other across pairs (corr −0.76 to −0.90), so this is not a
+> clean split. The fake patch v0.103.2 → v0.103.3 has 10% of MP2's ExcVar(d) [2%, 23%]. The
+> factors are unchanged.
+
+### Privacy check, files and runtime
+
+`aa_shape.py --privacy`: every `aa_*.csv` passes `export.check_output`, with no run, token,
+uploader or hash column. Rows are card-level (pair keys, weeks) and aggregates.
+
+Runtime: `--check` 52 s; `--time` 76 s (estimate 73 min); `--part 1` 32 min (463 pairs, 2.8–6.6 s
+each, peak RSS 5.9 GB); `--part 4` 11 min; `--benchmark` 30 s (first version) and 34 s (post-check);
+parts 2, 3, 5 a few seconds each. Per-window results are cached under `AA_CACHE`, so an
+interrupted part resumes.
+
+Tests: `tests/test_dashboard.py` 45 passed (3 new: display names, the page's tables and fitted line, the fake-patch toggle; the new page also runs in the all-pages test). The full `pytest tests` gives 386 passed, 7 skipped, 28 failed and 20 errors. All 48 are `PermissionError` on `reference/raw/` in the sandbox, the same set as after U–Z. It ran through a symlinked copy, since collection at the root trips on `.spirometry_salt`.
+
+Git writes are blocked in this session, so the branch, commit and PR are Phil's.
+
+Files: new `triage/scripts/aa_shape.py`; `triage/out_final/aa_weekly.csv`, `aa_cov.csv`,
+`aa_pairs.csv`, `aa_fits.csv`, `aa_share.csv`, `aa_benchmark.csv` (the failed check, kept),
+`aa_benchmark_bands.csv`, `aa_benchmark_readings.csv`, `aa_shape_counts.csv`. Changed:
+`dashboard/views.py`, `dashboard/diag_data.py`, `dashboard/charts.py`, `tests/test_dashboard.py`,
+`PLAN.md`, `README.md`, this section.

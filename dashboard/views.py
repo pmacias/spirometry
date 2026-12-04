@@ -61,6 +61,14 @@ GLOSSARY = {
     "trend part": "**trend part s × Δ**: the slope times Δ, the distance in weeks between "
                   "the mean offer times of the card's before and after blocks: what a steady "
                   "trend alone would give the DiD. d is the step part.",
+    "two slopes + step": "**two slopes + step** (triage AB): gap = a + s × week before the "
+                         "release and a + d + (s + c) × week from week 0, fitted by GLS on the "
+                         "weekly cells' full clustered covariance: a step d and a slope that "
+                         "may change by c after the release (a spike that fades).",
+    "scaled drop": "**T_step, T_trend, T_fade** (triage AB): how much the fit improves (drop in "
+                   "χ², divided by the patch's weekly-shock factor φ) when one term is added: "
+                   "a step to a line, a slope to a step, a change of slope to line + step. Pure "
+                   "noise gives about 1 on average; above 3.84 happens 5% of the time by chance.",
     "interval": "**interval** on charts: the effect ± 2 of the chosen SE, so a bar clears 0 "
                 "exactly when the tweak is clear.",
 }
@@ -449,9 +457,10 @@ def jump_trend():
            "the release, or drift steadily through it?",
            "the strip of all placebo pairs; click a dot to see that card's weeks below.")
     terms("placebo", "pick rate", "control", "weeks 0-3", "clustered SE", "z", "broken line",
-          "trend part")
+          "trend part", "two slopes + step", "scaled drop")
     if missing("aa_weekly", "aa_fits"):
         return
+    has_ab = dd.available("ab_fits") and dd.available("ab_tests")
     fake = st.checkbox("add the fake patch (v0.103.2 → v0.103.3, no card changes)",
                        key="jt_fake", help="Unchanged cards across a release that changed "
                        "no card (triage I and AA part 4). Not a placebo of a real window.")
@@ -471,7 +480,12 @@ def jump_trend():
     except AttributeError:
         pass
     r = pairs.set_index("pair_id").loc[chosen]
-    cells, line, fit = dd.jump_trend_weekly(chosen)
+    lss = st.checkbox("also draw two slopes + step (triage AB, dashed)", key="jt_lss",
+                      disabled=not has_ab,
+                      help="Adds the fit with a step at the release and a slope that may "
+                      "change after it (a spike that fades). Needs triage/out_final/"
+                      "ab_fits.csv and ab_tests.csv.")
+    cells, line, fit = dd.jump_trend_weekly(chosen, lss=lss and has_ab)
     dd.check_privacy(cells, "jump or trend weekly")
     dd.assert_open_frame(cells, "jump or trend weekly")
     st.subheader(f"{r.card} ({r.character}, {r.patch_name})")
@@ -488,8 +502,17 @@ def jump_trend():
             f"Lack of fit χ²/df {fit.chi2_df:.2f} on {int(fit.dof)} df.")
     else:
         st.markdown("No broken line for this pair (too few weeks on a side).")
+    if has_ab and np.isfinite(r.T_step_scaled):
+        st.markdown(
+            f"Nested tests (triage AB, χ² drop ÷ φ, 1 df each; chance gives about 1, and "
+            f"above 3.84 one time in 20): needs a step beyond a line, T_step "
+            f"**{r.T_step_scaled:.1f}**; a trend beyond a step, T_trend "
+            f"**{r.T_trend_scaled:.1f}**; a change of slope after the release, T_fade "
+            f"**{r.T_fade_scaled:.1f}**.")
     st.caption("Default selection: the largest |z| in MP1. SEs of d and s use the weekly "
-               "cells' full clustered covariance (aa_fits.csv also has the naive ones).")
+               "cells' full clustered covariance (aa_fits.csv also has the naive ones). "
+               "TRIAGE AB: T_trend failed its known-answer check in MP1 and MP2 (a fade "
+               "can pass as a trend), so it gets no reading there.")
     how_to_read(
         "a dot is one unchanged card in one character's window, at its placebo z (weeks "
         "0-3). Below, a dot is that card's gap to its controls in one week, relative to the "
@@ -507,7 +530,9 @@ def jump_trend():
            "trend_pp, weeks_used; spec weeks -6..3) and triage/out_final/aa_weekly.csv "
            "(coef_pp, se_pp, n_offers by week). Arithmetic: ± 1.96 SE, the line a + s × week "
            "+ d at the fitted weeks. Card names: reference/patch_notes_cards.csv where it "
-           "names the card.")
+           "names the card. Triage AB: triage/out_final/ab_fits.csv (LSS_a, LSS_s, LSS_d, "
+           "LSS_c; the dashed line a + s × week, plus d + c × week from week 0) and "
+           "triage/out_final/ab_tests.csv (T_step_scaled, T_trend_scaled, T_fade_scaled).")
 
 
 # ------------------------------------------------------------ 3. where the shake lives
@@ -1026,6 +1051,7 @@ PAGE_TABLES = {
     "Unchanged cards that moved": ["triage/out_final/s_placebo_z.csv",
                                    "triage/out_final/q_tau.csv", "export.PLACEBO_FACTORS_H3"],
     "Jump or trend": ["triage/out_final/aa_fits.csv", "triage/out_final/aa_weekly.csv",
+                      "triage/out_final/ab_fits.csv", "triage/out_final/ab_tests.csv",
                       "reference/patch_notes_cards.csv"],
     "Where the shake lives": ["triage/out_final/v_beta_placebo_boundaries.csv",
                               "triage/out_final/v_beta_placebo_units.csv",

@@ -7644,3 +7644,354 @@ Files: new `triage/scripts/aa_shape.py`; `triage/out_final/aa_weekly.csv`, `aa_c
 `aa_benchmark_bands.csv`, `aa_benchmark_readings.csv`, `aa_shape_counts.csv`. Changed:
 `dashboard/views.py`, `dashboard/diag_data.py`, `dashboard/charts.py`, `tests/test_dashboard.py`,
 `PLAN.md`, `README.md`, this section.
+
+## AB. Which shape does each placebo pair need? Nested fits of the weekly gaps — EXPLORATORY
+
+**EXPLORATORY.** Proposed by Phil on 2026-12-04 after reading section AA. For each placebo pair,
+nested fits of its weekly gaps (straight line; step; line plus step; line plus step plus a
+change of slope after the release) are compared by the drop in χ². The question is whether the
+pairs as a group need a step, a trend or a change of slope more often than chance allows.
+Nothing here changes the calibration factors, the numbers module, the guide or any headline
+result. Section AA's readings stand as written, and AB does not replace them. Script:
+`triage/scripts/ab_nested.py`. Tables: `triage/out_final/ab_*.csv`. Inputs are the committed
+`aa_weekly.csv`, `aa_cov.csv`, `aa_pairs.csv` and `aa_fits.csv` only, with no new event study.
+
+**Why (context, not a reading).** AA fit one slope across the release plus a step (gap = a +
+s·w + d·post). Spike-and-fade pairs (24% MP1, 34% MP2) get a large d and a negative s, so d and
+s·Δ correlate at −0.76 to −0.90 across pairs, and J landed above 1. The "share" question was
+ill-posed for that fit. A per-pair model comparison asks a different question (which shape does
+this card need?) and gives spike-and-fade its own term.
+
+### Rules, written before running (confirmed by Phil)
+
+Filed here before any AB fit or statistic was computed. Git writes are blocked in this
+session (as in AA), so no commit timestamps this order; the claim rests on this note.
+
+- For each test and patch, primary = share of all pairs with scaled drop > 3.84, with a 95%
+  interval:
+  - interval includes 5%: no evidence the term is needed beyond chance;
+  - interval above 5% and share < 25%: some cards need it;
+  - share ≥ 25% with interval above 15%: the term is common;
+  - anything else (e.g. share ≥ 25% but interval reaching below 15%): unresolved.
+- A test that fails its known-answer check (part 4) gets no reading for that patch.
+- MP2 has two pre-release weeks, so T_trend and T_fade there may have low power: report power
+  beside the reading, and if power for a placebo-scale term is below 30%, a "no evidence"
+  reading is written as "no evidence, low power".
+- The share passing is not the share of cards that need the term: with power P and a true
+  share X, about 0.05 (1 − X) + P X pass. Report the implied X (with its interval) beside each
+  share, using the part 4 power; descriptive, no rule.
+- These tests say which shapes the weekly gaps need, not why (spillover, non-card content,
+  who plays at a release). Phil's create-card hypothesis for Pillar of Creation (open item 3)
+  is not tested. Say so.
+
+Prompt terms, copied with the rules. Models, fit by GLS on each pair's weeks −6..3 (week −1
+dropped as the reference) with the full clustered covariance from `aa_cov.csv`: L = a + s·w; S =
+a + d·post; LS = a + s·w + d·post; LSS = a + s·w + d·post + c·w·post (s before, s + c after). Tests,
+1 df each: T_step L → LS, T_trend S → LS, T_fade LS → LSS. Overdispersion: per pair r = χ²(LSS)
+/ median of χ² with that pair's LSS df; per patch φ = median of r across pairs. Scaled drop = χ²
+drop / φ. Known-answer check: simulated pairs with each real pair's weeks and covariance × φ under
+(a) pure line, (b) pure step, (c) step and fade, (d) noise only. 1,000 datasets, fixed seed, φ
+re-estimated inside each. **Pass** (per patch, per test): where the test's term is truly zero,
+the share above 3.84 is within 3–8% and the mean scaled drop within 0.8–1.25. Power is reported
+with no threshold. Fake patch: descriptive only, set beside MP2.
+
+Choices made in applying the prompt (CC's), also written before running:
+- **Weeks and df.** Every pair in a patch uses the same weeks (from `aa_fits.csv`): MP1 −5..−2
+  and 0..3 (8 points), MP2 −3, −2 and 0..3 (6), fake −6..−2 and 0..2 (8). The df for L/S, LS
+  and LSS are 6, 5, 4 for MP1 and the fake, and 4, 3, 2 for MP2. MP2's LSS has 2 df, not the 3–6
+  the prompt assumed, and the median of χ²₂/2 is 0.69. Its two pre-weeks fix a and s
+  exactly in LSS, so MP2's T_fade compares the after-slope with a slope drawn from two points.
+  The fake has after-weeks 1 and 2 beyond week 0 for all 100 pairs, so its T_fade is run.
+- **Week scale.** w is the integer event week (as AA's broken line), and post = 1[w ≥ 0]. The
+  simulation uses the same integer weeks. It does not use AA's continuous offer times.
+- **SEs** in `ab_fits.csv` are the GLS SEs, (X′V⁻¹X)⁻¹, unscaled. Columns scaled by √φ are given
+  beside them.
+- **Which cases are null for which test** (literal reading of "the term is truly zero"):
+  T_step (term d): (a) pure line and (d) noise. T_trend (term s): (b) pure step, (c) step and fade,
+  and (d) noise. T_fade (term c): (a), (b) and (d). A test passes for a patch only if every
+  null case passes. Under (c) the LS model behind T_trend omits the fade, so a fade can pass as
+  a negative trend there. That case is kept as a null, as written, and may fail. Power cases:
+  T_step (b), with (c) beside it; T_trend (a); T_fade (c).
+- **Placebo scale** (AA's): per patch, ExcVar(β) from `aa_pairs.csv` (var(β) − mean SE²; 11.78 /
+  6.70 / 3.57 pp²). In each dataset, per pair, d ~ N(0, ExcVar β) and s ~ N(0, ExcVar β / Δ²), with
+  Δ the pair's `delta_weeks`. **Fade size** in (c): c = −d / 3, so the gap returns to 0 by week
+  3 (with s = 0). That is the spike-and-fade shape of AA part 5.
+- **φ in the simulation**: the noise covariance is φ × V, with φ the real patch's estimate from
+  part 2. φ is computed before the benchmark; no test drop is computed or read before it.
+  Inside each simulated dataset φ is re-estimated as the median of r.
+- **Pass test summaries**: the mean over the 1,000 datasets of the share above 3.84 and of the
+  mean scaled drop, with the 2.5–97.5% spread across datasets beside them. Power is the mean
+  share above 3.84 in the power case.
+- **Intervals** (part 3): 2,000 resamples of pseudo cards within patch (a card with an
+  all-offers and an upgraded-offers pair is one cluster), seed 20261204, percentile. φ is
+  re-estimated in each resample (frequency-weighted median of r), so the interval covers the
+  scaling. φ's own interval comes from the same resamples. Subsets (all-offers pairs; |z| ≥ 4 on
+  the saved pair z) use the patch's all-pairs φ, and their intervals resample within the subset.
+- **Low-power wording** is applied in every patch, not only MP2, when the power case's power
+  is below 30%.
+- **Implied X** = (share − 0.05) / (P − 0.05), with P the part 4 power (mean over datasets) for
+  that test and patch. The interval maps the share's interval ends with P held fixed. It is
+  not clipped to [0, 1].
+- **The fake patch** is also simulated in part 4 (descriptive, so its power can sit beside MP2's).
+  No rule applies to it.
+- **Dashboard**: the LSS line and the scaled drops come from `ab_fits.csv` / `ab_tests.csv`.
+
+### Order of work [computed]
+
+Run on 2026-12-04, in this order: the rules above were filed; part 1 (fits, the LS check, φ); part 4
+(the known-answer check); then parts 3 and 5 (the real tests). No test drop was computed or
+printed before part 4 finished. The rules were not changed after any run.
+
+### Results
+
+### Answer
+
+**Both patches need a step at the release beyond a steady trend in more pairs than chance
+allows: "the term is common" for T_step in MP1 (36% of pairs pass [28%, 45%]) and MP2 (34% [25%,
+40%]).** A change of slope after the release (T_fade) reads "some cards need it" in MP1 (12% [7%,
+19%]). In MP2 it reads "no evidence, low power" (2.4% [0.4%, 5.9%], power 7%). **T_trend failed
+its known-answer check in MP1 and MP2 and gets no reading:** under a step that fades, with no
+trend, 27% / 26% of simulated pairs pass it, because line + step reads the fade as a slope. Its
+real shares (30% / 20%) are descriptive only. The fake patch (descriptive, no rule) passes T_step
+in 9% of pairs [4%, 15%], against MP2's 34%. Its power is only 13%, so that gap does not
+separate fewer steps from smaller ones. [computed outcomes; reading inferred]
+
+### Declared outcomes [computed]
+
+| Patch | Test | Known-answer check | Power (placebo scale) | Share > 3.84 [95%] | Implied X [95%] | Reading |
+|---|---|---|---|---|---|---|
+| MP1 | T_step | passes | 29.8% | 36.4% [28.4%, 45.4%] | 1.27 [0.94, 1.63] | **the term is common** |
+| MP1 | T_trend | **fails** (step and fade: 27.3%) | 36.6% | 29.5% [18.9%, 37.0%] | 0.78 [0.44, 1.01] | no reading; descriptive |
+| MP1 | T_fade | passes | 24.0% | 12.4% [7.3%, 18.5%] | 0.39 [0.12, 0.71] | **some cards need it** |
+| MP2 | T_step | passes | 19.5% | 34.1% [25.3%, 39.5%] | 2.02 [1.40, 2.39] | **the term is common** |
+| MP2 | T_trend | **fails** (step and fade: 26.3%) | 28.4% | 19.5% [11.2%, 24.9%] | 0.62 [0.27, 0.85] | no reading; descriptive |
+| MP2 | T_fade | passes | 7.4% | 2.4% [0.4%, 5.9%] | −1.08 [−1.93, 0.39] | **no evidence, low power** |
+
+Power is the share passing in the case where the term is present at AA's placebo scale: T_step
+under a pure step, T_trend under a pure line, T_fade under step and fade. Implied X = (share −
+0.05) / (power − 0.05), not clipped. An X above 1 (T_step in both patches) cannot be a share. It
+says the real steps are larger than the placebo scale the power assumed (AA's ExcVar(d) was
+17.3 / 29.6 pp², against the 11.8 / 6.7 drawn here), so the power understates how often a real
+step is caught. Read X there as "most cards, perhaps all, have some step", not as a number.
+[inferred]
+
+### Checks [computed]
+
+- **LS by GLS against AA's LS (1/se² weights).** Median |difference| in d is 0.22 pp for MP1 (90th
+  percentile 0.67, max 5.6), 0.12 for MP2 (0.45, max 4.9) and 0.20 for the fake (0.53, max 1.0).
+  In s it is 0.061 / 0.039 / 0.045 pp per week (90th percentile 0.19 / 0.14 / 0.13). These are
+  reported, not fixed. The GLS χ² of LS equals AA's `chi2` to 1e-14 in every pair, since AA
+  computed it from the same GLS fit.
+- **All drops are ≥ 0** (nested GLS on the same covariance). 563 pairs × 4 fits, none failed.
+- **Weeks used**: as in the choices above, identical within each patch. The fake has two
+  after-weeks beyond week 0 in all 100 pairs, so its T_fade is run.
+- `--privacy`: every `ab_*.csv` passes `export.check_output`. Rows are card-level (pair keys) or
+  aggregates.
+
+### Part 1. Four fits per pair [computed]
+
+`ab_fits.csv` has 563 rows (217 MP1, 246 MP2, 100 fake). For each of L, S, LS, LSS it holds the
+estimates, GLS SEs (and SEs × √φ), χ² and df. It also holds the LSS after-slope s + c, r = χ²(LSS) /
+median χ²(df), AA's s, d and χ² for the check, and the weeks used on each side.
+
+### Part 2. Weekly shocks [computed]
+
+`ab_phi.csv`. φ = median over pairs of χ²(LSS) / median χ²(df), with 2,000 pseudo-card resamples.
+
+| Patch | Pairs | LSS df | median χ²(df) | φ [95%] | mean χ²/df (LSS) | median χ²/df (LSS) | mean χ²/df (LS) |
+|---|---|---|---|---|---|---|---|
+| MP1 | 217 | 4 | 3.36 | 1.25 [1.05, 1.42] | 1.24 | 1.05 | 1.41 |
+| MP2 | 246 | 2 | 1.39 | 1.38 [1.17, 1.74] | 1.58 | 0.96 | 1.47 |
+| fake | 100 | 4 | 3.36 | 1.57 [1.29, 1.81] | 1.48 | 1.32 | 1.66 |
+
+The mean χ²/df check sits near φ in MP1 and the fake; in MP2 it is higher (1.58), pulled by a
+tail. The median χ²/df (0.96 in MP2) would have under-scaled, as the prompt warned. φ is below N's
+lack of fit of about 1.7 around within-build lines; N's fits are a different model on different
+cells. [computed; comparison inferred]
+
+### Part 4. Known-answer check [computed]
+
+`ab_benchmark.csv`: 1,000 simulated datasets per patch and case, seed 20261205, φ re-estimated in
+each (its mean lands within 0.01 of the true φ in every case). Mean share above 3.84 and mean
+scaled drop over datasets; the pass band is 3–8% and 0.8–1.25.
+
+| Patch | Test | Null cases: share > 3.84 / mean scaled drop | Passes | Power: share > 3.84 / mean |
+|---|---|---|---|---|
+| MP1 | T_step | line 5.0% / 1.00; noise 5.0% / 1.00 | yes | step 29.8% / 4.32 (step and fade 41.2%) |
+| MP1 | T_trend | step 5.0% / 1.00; **step and fade 27.3% / 3.80**; noise 5.0% / 1.00 | **no** | line 36.6% / 6.10 |
+| MP1 | T_fade | line 5.0% / 1.01; step 5.1% / 1.00; noise 5.1% / 1.00 | yes | step and fade 24.0% / 3.19 |
+| MP2 | T_step | line 5.2% / 1.02; noise 5.1% / 1.01 | yes | step 19.5% / 2.53 (step and fade 34.0%) |
+| MP2 | T_trend | step 5.0% / 1.00; **step and fade 26.3% / 3.73**; noise 5.1% / 1.01 | **no** | line 28.4% / 4.15 |
+| MP2 | T_fade | line 5.1% / 1.01; step 5.1% / 1.00; noise 5.1% / 1.01 | yes | step and fade 7.4% / 1.20 |
+| fake | T_step | line 5.2% / 1.01; noise 5.0% / 1.00 | yes | step 12.9% / 1.70 (step and fade 12.2%) |
+| fake | T_trend | step 5.1% / 1.01; step and fade 5.8% / 1.07; noise 5.1% / 1.00 | yes | line 16.8% / 2.12 |
+| fake | T_fade | line 5.0% / 1.01; step 5.3% / 1.01; noise 5.1% / 1.01 | yes | step and fade 9.2% / 1.36 |
+
+Across single datasets, the null share ranges about 2–9% (MP1, MP2) and 1–11% (fake), the
+same width as the real intervals. Where the null model is right, the φ scaling holds the tests
+at their nominal size. T_trend fails only in the case written down as possibly failing: under a
+fade with no trend, line + step has no fade term, so the fade passes as a negative slope. With
+the fake's short after block (weeks 0–2) the fade has little room to show, and the same case
+passes there. [computed; mechanism inferred]
+
+### Part 3. The tests on the real pairs [computed]
+
+`ab_tests.csv` (per pair: raw and scaled drops, class), `ab_summary.csv` (all statistics, raw
+and scaled, with intervals and quantiles). Scaled, primary:
+
+| Patch | Subset | Pairs | Test | Mean [95%] | > 3.84 [95%] | > 10.83 [95%] |
+|---|---|---|---|---|---|---|
+| MP1 | all | 217 | T_step | 4.60 [3.57, 6.03] | 36.4% [28.4, 45.4] | 10.6% [6.5, 15.7] |
+| MP1 | all | 217 | T_trend | 3.07 [2.41, 3.95] | 29.5% [18.9, 37.0] | 4.6% [1.8, 9.1] |
+| MP1 | all | 217 | T_fade | 1.66 [1.34, 2.12] | 12.4% [7.3, 18.5] | 1.4% [0.0, 3.2] |
+| MP1 | all-offers | 197 | T_step / T_trend / T_fade | 4.80 / 3.21 / 1.69 | 37.6% / 30.5% / 12.7% | 11.2% / 5.1% / 1.5% |
+| MP1 | \|z\| ≥ 4 | 70 | T_step / T_trend / T_fade | 8.31 / 3.31 / 1.59 | 51.4% / 35.7% / 10.0% | 28.6% / 4.3% / 1.4% |
+| MP2 | all | 246 | T_step | 4.79 [3.60, 5.88] | 34.1% [25.3, 39.5] | 13.4% [7.7, 17.7] |
+| MP2 | all | 246 | T_trend | 2.23 [1.68, 2.73] | 19.5% [11.2, 24.9] | 2.4% [0.8, 4.5] |
+| MP2 | all | 246 | T_fade | 0.89 [0.67, 1.10] | 2.4% [0.4, 5.9] | 0.0% [0.0, 0.0] |
+| MP2 | all-offers | 206 | T_step / T_trend / T_fade | 5.40 / 2.42 / 0.90 | 38.3% / 21.4% / 2.9% | 16.0% / 2.9% / 0.0% |
+| MP2 | \|z\| ≥ 4 | 43 | T_step / T_trend / T_fade | 15.29 / 5.08 / 0.87 | 81.4% / 51.2% / 0.0% | 62.8% / 11.6% / 0.0% |
+
+Chance gives a mean of 1, 5% above 3.84 and 0.1% above 10.83. Subset intervals are in
+`ab_summary.csv`; subsets use the patch's all-pairs φ and get no reading. Raw (unscaled)
+shares above 3.84: MP1 43.3% / 34.6% / 17.1%, MP2 41.9% / 26.4% / 7.7% (T_step / T_trend / T_fade).
+
+Quantiles of the scaled drops against χ² with 1 df (all pairs):
+
+| | 10% | 25% | 50% | 75% | 90% | 99% |
+|---|---|---|---|---|---|---|
+| χ² (1 df) | 0.016 | 0.10 | 0.45 | 1.32 | 2.71 | 6.63 |
+| MP1 T_step | 0.065 | 0.53 | 1.93 | 5.07 | 11.5 | 35.8 |
+| MP1 T_trend | 0.049 | 0.46 | 1.66 | 4.00 | 8.19 | 16.4 |
+| MP1 T_fade | 0.035 | 0.18 | 0.77 | 2.43 | 4.21 | 10.7 |
+| MP2 T_step | 0.077 | 0.59 | 2.05 | 5.32 | 12.6 | 35.7 |
+| MP2 T_trend | 0.030 | 0.24 | 1.07 | 3.02 | 5.68 | 16.0 |
+| MP2 T_fade | 0.016 | 0.11 | 0.42 | 1.29 | 2.34 | 5.19 |
+| fake T_step | 0.018 | 0.084 | 0.42 | 1.35 | 3.38 | 10.1 |
+| fake T_trend | 0.044 | 0.25 | 1.22 | 3.03 | 6.75 | 11.6 |
+| fake T_fade | 0.017 | 0.12 | 0.62 | 2.23 | 4.49 | 8.14 |
+
+T_step's distribution sits above χ²₁ at every quantile in both patches, not only in a tail.
+MP2's T_fade follows χ²₁ closely at every quantile.
+
+Cross-table (descriptive, no rule; `ab_classes.csv`). Classes by T_step / T_trend at 3.84 (scaled),
+then the share passing T_fade within each class:
+
+| Patch | Subset | neither | step only | trend only | both |
+|---|---|---|---|---|---|
+| MP1 | all (217) | 113 (52%), fade 14% | 40 (18%), fade 13% | 25 (12%), fade 0% | 39 (18%), fade 15% |
+| MP1 | \|z\| ≥ 4 (70) | 23 (33%), fade 13% | 22 (31%), fade 5% | 11 (16%), fade 0% | 14 (20%), fade 21% |
+| MP2 | all (246) | 157 (64%), fade 1% | 41 (17%), fade 2% | 5 (2%), fade 20% | 43 (17%), fade 5% |
+| MP2 | \|z\| ≥ 4 (43) | 8 (19%), fade 0% | 13 (30%), fade 0% | 0 | 22 (51%), fade 0% |
+| fake | all (100) | 78 (78%), fade 14% | 1 (1%), fade 1 of 1 | 13 (13%), fade 15% | 8 (8%), fade 13% |
+
+Reading [inferred]:
+- **A step at the release is common, and the largest placebo misses are mostly steps.** Among
+  |z| ≥ 4 pairs, 51% (MP1) and 81% (MP2) pass T_step, and 63% of MP2's pass it above 10.83. This
+  fits AA's top-25 plot and AA's MP2 "mostly jumps". It does it without AA's split of variance,
+  which was ill-posed.
+- **"Both" is a large class** (18% MP1, 17% MP2; 51% of MP2's |z| ≥ 4). A step alone or a line
+  alone doesn't fit these, and with T_trend failing under fades, part of "both" may be steps
+  that fade rather than steps on a trend. MP2 can't tell the two apart: its T_fade has 7% power.
+- **The fade term is detectable only in MP1**, where four pre-weeks pin the slope before the
+  release. MP2's 0 of 43 among |z| ≥ 4 is no evidence against fading. AA counted 42% of those
+  as spike-and-fade by eye, and with two pre-weeks a slope change is not testable at this size.
+
+### Part 5. Fake patch (descriptive, no rule) [computed]
+
+100 pairs. Weeks −6..−2 and 0..2 for all of them (two after-weeks beyond week 0, so T_fade is
+run). φ 1.57 [1.29, 1.81].
+
+| | Fake: share > 3.84 [95%] | Fake power | MP2: share > 3.84 [95%] | MP2 power |
+|---|---|---|---|---|
+| T_step | 9.0% [4.0, 15.0] | 12.9% | 34.1% [25.3, 39.5] | 19.5% |
+| T_trend | 21.0% [13.0, 30.0] | 16.8% | 19.5% [11.2, 24.9] | 28.4% |
+| T_fade | 15.0% [7.0, 23.0] | 9.2% | 2.4% [0.4, 5.9] | 7.4% |
+
+Set beside MP2 [inferred]: fewer fake pairs pass T_step (9% against 34%; its interval reaches
+4%). That does not show the fake release has fewer steps. T_step's power there is 13% at the
+fake's own, smaller placebo scale (3.57 pp² against 6.70). Even if every fake pair had a step of
+that size, about 13% would pass, which is inside the fake's interval. So the fake's share is
+consistent both with no steps and with small steps in every card. Implied X for the fake is
+0.50 [−0.13, 1.26]. The fake's
+T_trend share (21%) is like MP2's, and its trend test passed its check there. The layouts differ
+(five pre-weeks and three after-weeks against two and four), as in I and AA.
+
+### Part 6. Plot script [computed]
+
+`triage/scripts/ab_plot.py`: a 3 × 3 grid (patch × test) of scaled-drop histograms with the
+χ²₁ density × n, log y, x clipped at 30 (drops above go in the last bin, counted in the panel),
+a dotted line at 3.84, and the share passing with its interval. It ran headless without error.
+Not rendered or looked at; Phil runs it.
+
+### Part 7. Dashboard: "Jump or trend" [computed]
+
+- A checkbox "also draw two slopes + step (triage AB, dashed)" (`jt_lss`) adds the pair's LSS fit
+  from `ab_fits.csv` as a dashed black line beside AA's solid line + step. A legend at the bottom
+  names the two by dash, not colour. The box is disabled when the AB tables are missing.
+- The dot hover gets T_step, T_trend and T_fade (scaled drops). A new line under the chart gives
+  the three for the selected pair. A caption says T_trend has no reading in MP1/MP2. Two
+  glossary terms are added ("two slopes + step", "scaled drop"), and the source line and the
+  About page's table list name `ab_fits.csv` and `ab_tests.csv`.
+- Default pair, Pillar of Creation (Regent, MP1): T_step 9.7, T_trend 4.7, T_fade 2.5 (class
+  "both"). LSS: step d +7.03 pp, slope +0.32 pp/week before, +1.59 after.
+- Card names come from the existing `diag_data.display_name` (through `jump_trend_pairs`).
+- Tests: `test_jump_trend_lss_line_and_drops` (every pair has drops ≥ 0; the dashed line is a +
+  s·w before and a + d + (s + c)·w after) and `test_jump_trend_page_lss_toggle` (AppTest: the
+  drop line shows; the toggle runs without exception). Not checked by eye: `vl-convert-python`
+  is missing and `streamlit run` can't bind a port in the sandbox.
+
+### What this does not settle
+
+- **Why.** These tests say which shapes the weekly gaps need, not why: spillover, non-card
+  content and who plays at a release would all give a step. Phil's create-card hypothesis for
+  Pillar of Creation (open item 3) is not tested here.
+- **Trend.** T_trend got no reading in MP1 or MP2. A test of a trend that a fade cannot mimic
+  would need the LSS model as the base (s against LSS without s). This was not declared, so it
+  was not run.
+- **Fade in MP2.** With two pre-weeks, power for a placebo-scale fade is 7%. "No evidence, low
+  power" is not evidence of no fade.
+- **Shares of cards.** The share passing is not the share of cards with the term. The implied X
+  for T_step is above 1 in both patches, which says the placebo-scale power is too low for these
+  steps, not that more than every card has one.
+- **AA's readings stand as written.** AB answers a different question and does not replace them.
+  It also changes no factor, number, guide or headline.
+
+### Suggested SPIROMETRY.md edit (text only, not applied)
+
+Under "Placebo calibration of the DiD errors", after the AA paragraph (if applied):
+
+> **Which shapes the placebo gaps need** (triage AB, exploratory; `triage/scripts/ab_nested.py`,
+> `triage/out_final/ab_*.csv`): nested GLS fits of each placebo pair's weekly gaps (weeks −6..3,
+> full clustered covariance, χ² drops scaled by a weekly-shock factor φ = 1.25 MP1, 1.38 MP2). A
+> step at the release beyond a steady trend is common: 36% [28%, 45%] of MP1 pairs and 34% [25%,
+> 40%] of MP2 pairs pass at 3.84, against 5% by chance (81% of MP2's |z| ≥ 4 pairs). A change of
+> slope after the release: some MP1 cards (12% [7%, 19%]); MP2 can't tell (power 7%). The trend
+> test failed its known-answer check (a fading step passes as a trend), so it has no reading.
+> The fake patch v0.103.2 → v0.103.3 passes the step test in 9% [4%, 15%] of pairs (power 13%,
+> so this does not separate fewer steps from smaller ones). The factors are unchanged.
+
+### Privacy check, files and runtime
+
+`ab_nested.py --privacy`: all six `ab_*.csv` pass `export.check_output`, with no run, token,
+uploader or hash column.
+
+Runtime: `--part 1` 1.5 s, `--benchmark` 1.8 s (3 patches × 4 cases × 1,000 datasets, vectorized
+over datasets), `--part 3` a few seconds. No database or event study.
+
+Tests: `tests/test_dashboard.py` 47 passed (2 new). The full `pytest tests` gives 390 passed, 4
+skipped, 29 failed and 20 errors, run through a symlinked copy, since collection at the root
+trips on `.spirometry_salt`. 48 are `PermissionError` on `reference/raw/` in the sandbox, the
+same set as after AA. One is not: `test_notebook_07::test_notebook_has_no_outputs` fails because
+`notebooks/07_error_bars.ipynb` was changed in the working tree during this session (execution
+counts 19–36, modified 12:46). This session did not edit it, so it was presumably run in a kernel
+outside the session. It is left out of this section's files.
+
+Git writes are blocked in this session (`.git/FETCH_HEAD` is not writable), so the branch,
+commit and PR are Phil's. This work sits on the local AA commit (4c872e8). Remote `main` is at
+3f6ccba, which this session could not fetch.
+
+Files: new `triage/scripts/ab_nested.py`, `triage/scripts/ab_plot.py`;
+`triage/out_final/ab_fits.csv`, `ab_phi.csv`, `ab_benchmark.csv`, `ab_tests.csv`,
+`ab_summary.csv`, `ab_classes.csv`. Changed: `dashboard/views.py`, `dashboard/diag_data.py`,
+`dashboard/charts.py`, `tests/test_dashboard.py`, `PLAN.md`, `README.md`, this section.

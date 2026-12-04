@@ -281,6 +281,35 @@ def test_jump_trend_tables_and_line():
     assert b.set_index("week").fit_pp.loc[-1] == pytest.approx(fit.a - fit.s)
 
 
+def test_jump_trend_lss_line_and_drops():
+    if not (dd.available("ab_fits") and dd.available("ab_tests")):
+        pytest.skip("triage AB tables missing")
+    pairs = dd.jump_trend_pairs(include_fake=True)
+    assert pairs[dd.AB_TESTS].notna().all().all()                    # every pair has its drops
+    assert (pairs[dd.AB_TESTS] >= 0).all().all()                     # nested fits: drops >= 0
+    pid = dd.default_pair(pairs)
+    _, line0, _ = dd.jump_trend_weekly(pid)
+    assert set(line0.model) == {dd.AB_LINE_NAME["LS"]}
+    _, line, _ = dd.jump_trend_weekly(pid, lss=True)
+    q = dd.load("ab_fits")
+    q = q[dd.pair_id(q) == pid].iloc[0]
+    l2 = line[line.model == dd.AB_LINE_NAME["LSS"]].set_index("week").fit_pp
+    # two slopes + step: a + s w before; a + d + (s + c) w from week 0
+    assert l2.loc[-1] == pytest.approx(q.LSS_a - q.LSS_s)
+    assert l2.loc[0] == pytest.approx(q.LSS_a + q.LSS_d)
+    assert l2.loc[3] - l2.loc[0] == pytest.approx(3 * (q.LSS_s + q.LSS_c))
+
+
+def test_jump_trend_page_lss_toggle(app_env):
+    at = AppTest.from_string("import views\nviews.jump_trend()\n", default_timeout=120).run()
+    assert not at.exception, [e.value for e in at.exception]
+    if not (dd.available("ab_fits") and dd.available("ab_tests")):
+        pytest.skip("triage AB tables missing")
+    assert any("T_step" in m.value and "T_fade" in m.value for m in at.markdown)
+    at.checkbox(key="jt_lss").set_value(True).run()
+    assert not at.exception, [e.value for e in at.exception]
+
+
 def test_jump_trend_page_fake_toggle(app_env):
     at = AppTest.from_string("import views\nviews.jump_trend()\n", default_timeout=120).run()
     assert not at.exception, [e.value for e in at.exception]

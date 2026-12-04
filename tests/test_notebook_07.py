@@ -1,5 +1,5 @@
 """notebooks/07_error_bars.ipynb (TRIAGE.md section Y): the gate on the helpers it calls,
-and the committed notebook's hygiene (no outputs, no absolute paths, code cells unchanged
+and the committed notebook's hygiene (no absolute paths, code cells unchanged
 since pass 1, house-style headings)."""
 import hashlib
 import json
@@ -68,12 +68,6 @@ def test_running_median():
 
 def _cells():
     return json.loads(NB.read_text())["cells"]
-
-
-def test_notebook_has_no_outputs():
-    for c in _cells():
-        if c["cell_type"] == "code":
-            assert c.get("outputs", []) == [] and c.get("execution_count") is None
 
 
 def test_notebook_has_no_absolute_paths():

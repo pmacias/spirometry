@@ -333,6 +333,16 @@ across pairs, so these are not clean splits. Dashboard page "Jump or trend" adde
 number, guide, `results/` or headline change. A SPIROMETRY.md line is proposed in TRIAGE AA,
 not applied. Not committed (git writes blocked in the sandbox). Next: Phil reviews the
 section.*
+*Status (CC, 2026-12-04): triage section AB (nested fits of each placebo pair's weekly gaps,
+`triage/scripts/ab_nested.py`) run on AA's committed tables only, exploratory, outputs in
+`triage/out_final/ab_*.csv`; rules confirmed by Phil and filed before running. Known-answer
+check: T_step and T_fade pass in every patch; T_trend fails in MP1 and MP2 (a fading step passes
+as a trend), so it gets no reading there. Readings: T_step "the term is common" in MP1 (36%
+[28%, 45%]) and MP2 (34% [25%, 40%]); T_fade "some cards need it" in MP1 (12% [7%, 19%]) and "no
+evidence, low power" in MP2 (power 7%). Fake patch descriptive. Dashboard "Jump or trend": LSS
+line toggle and the three scaled drops. AA's readings stand. No factor, number, guide,
+`results/` or headline change. A SPIROMETRY.md line is proposed in TRIAGE AB, not applied. Not
+committed (git writes blocked in the sandbox). Next: Phil reviews the section.*
 *Status (CC, 2026-11-11): triage section S (an additive calibration of the DiD errors, a
 declared sensitivity check, `triage/scripts/s_additive.py`) run on the saved tables, outputs
 in `triage/out_final/s_*.csv`; no factor, number or headline changes. The additive model
@@ -405,7 +415,7 @@ raw intervals), What nothing looks like (placebo z), Where the shake lives (plac
 of boundary), Dose-response (calibrated), Beta vs stable, Who's playing (ascension), Weekly
 effects, One card, Anticipation, About. No fits; gate passed (TRIAGE.md W); every page runs
 under AppTest on the real tables. Visual QA done (2026-12-01): `scripts/dashboard_snapshots.py`
-renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Triage Y (2026-12-02): `notebooks/07_error_bars.ipynb`, a scaffold for Phil's notebook on how the error bars were built (sections 0–8, each ending in an empty "Phil's reading"), on the committed tables through `dashboard/error_bars.py`; gate passed; committed without outputs; not yet run in a Jupyter kernel (the sandbox can't bind the kernel's ports; every code cell ran in order in one process). Triage AA (2026-12-03): page "Jump or trend" added after "Unchanged cards that moved" (a clickable strip of all placebo pairs by z, the selected pair's weekly gaps and fitted broken line; reads `aa_fits.csv`, `aa_weekly.csv`); card display names from `reference/patch_notes_cards.csv` on the two placebo pages; not yet checked by eye (vl-convert missing in the sandbox). Local only; no deployment until the release checklist (Next
+renders every chart at every widget setting (363 PNGs) and each was checked by eye. Triage X (2026-12-02): page "Unchanged cards that moved" added after What nothing looks like (the placebo pairs with the largest |z|, by character, rarity and offer bin; repeat offenders); gate passed; its snapshots are not yet checked by eye (vl-convert missing in the sandbox). Triage Y (2026-12-02): `notebooks/07_error_bars.ipynb`, a scaffold for Phil's notebook on how the error bars were built (sections 0–8, each ending in an empty "Phil's reading"), on the committed tables through `dashboard/error_bars.py`; gate passed; committed without outputs; not yet run in a Jupyter kernel (the sandbox can't bind the kernel's ports; every code cell ran in order in one process). Triage AA (2026-12-03): page "Jump or trend" added after "Unchanged cards that moved" (a clickable strip of all placebo pairs by z, the selected pair's weekly gaps and fitted broken line; reads `aa_fits.csv`, `aa_weekly.csv`); card display names from `reference/patch_notes_cards.csv` on the two placebo pages; not yet checked by eye (vl-convert missing in the sandbox). Triage AB (2026-12-04): on "Jump or trend", a toggle draws the two-slopes-plus-step fit (dashed) beside the line + step, and T_step / T_trend / T_fade (scaled χ² drops) are in the dot hover and a line under the chart (reads `ab_fits.csv`, `ab_tests.csv`); not yet checked by eye. Local only; no deployment until the release checklist (Next
 up 12) is done. The strength metric is not started. Not planned for field guide v2 (future
 work).*
 
@@ -1867,3 +1877,16 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   windows' pre-week layout differs. Dashboard: page "Jump or trend"; `diag_data.display_name`
   (patch-notes spelling, else title case with minor words lowercased) is now used on the
   offenders page too.
+- Which shapes the placebo gaps need (triage AB, exploratory, 2026-12-04). Phil proposed it and
+  confirmed the rules, which were filed in TRIAGE AB before running. CC's choices, open to review:
+  - Integer event weeks, GLS on the full clustered covariance, raw GLS SEs (× √φ beside them).
+  - φ = median of χ²(LSS) / median χ²(df). Each simulated dataset re-estimates it, and so does
+    each resample (subsets use the all-pairs φ).
+  - Null cases read literally: step and fade counts as a null for T_trend. It failed there
+    (27% / 26% pass in MP1 / MP2), so T_trend has no reading.
+  - Fade size c = −d / 3 (back to 0 by week 3). s and d are drawn at AA's placebo scale.
+  - The low-power wording applies in every patch. Implied X is not clipped.
+  Outcomes: T_step "the term is common" in MP1 and MP2; T_fade "some cards need it" in MP1 and
+  "no evidence, low power" in MP2. Implied X for T_step is above 1, so the placebo-scale power
+  is too low for the real steps. AA's readings stand. Dashboard: LSS toggle and the drops on
+  "Jump or trend".

@@ -1,0 +1,24 @@
+table,patch,color,subset,n_pairs,n_defined,n_spike_fade,share_spike_fade,n_up,n_down,share_up,mean_d
+spike and fade,first,all,all pairs,217,217.0,51.0,0.2350230414746544,,,,
+spike and fade,first,all,|z| >= 4,70,70.0,7.0,0.1,,,,
+spike and fade,second,all,all pairs,246,246.0,84.0,0.34146341463414637,,,,
+spike and fade,second,all,|z| >= 4,43,43.0,18.0,0.4186046511627907,,,,
+spike and fade,fake,all,all pairs,100,0.0,0.0,,,,,
+spike and fade,fake,all,|z| >= 4,0,0.0,0.0,,,,,
+sign of d,first,all,all pairs,217,,,,101.0,116.0,0.46543778801843316,-0.013111728921351483
+sign of d,second,all,all pairs,246,,,,118.0,128.0,0.4796747967479675,0.5465468392610738
+sign of d,fake,all,all pairs,100,,,,55.0,45.0,0.55,0.39605926148798665
+sign of d,first,ironclad,all pairs,35,,,,17.0,18.0,0.4857142857142857,0.6600557129051045
+sign of d,first,necrobinder,all pairs,44,,,,23.0,21.0,0.5227272727272727,0.4282822653505093
+sign of d,first,regent,all pairs,56,,,,28.0,28.0,0.5,0.009040739377049776
+sign of d,first,silent,all pairs,82,,,,33.0,49.0,0.4024390243902439,-0.5524133683920626
+sign of d,second,defect,all pairs,44,,,,21.0,23.0,0.4772727272727273,0.7938061166477898
+sign of d,second,ironclad,all pairs,34,,,,21.0,13.0,0.6176470588235294,1.8810801863284616
+sign of d,second,necrobinder,all pairs,53,,,,27.0,26.0,0.5094339622641509,0.5842324124597719
+sign of d,second,regent,all pairs,75,,,,31.0,44.0,0.41333333333333333,0.20839209313397586
+sign of d,second,silent,all pairs,40,,,,18.0,22.0,0.45,-0.2756849463715601
+sign of d,fake,defect,all pairs,20,,,,9.0,11.0,0.45,0.006833670663083202
+sign of d,fake,ironclad,all pairs,20,,,,11.0,9.0,0.55,0.574550603006242
+sign of d,fake,necrobinder,all pairs,20,,,,11.0,9.0,0.55,0.1070471280421222
+sign of d,fake,regent,all pairs,20,,,,15.0,5.0,0.75,1.3149251472192454
+sign of d,fake,silent,all pairs,20,,,,9.0,11.0,0.45,-0.023060241490759293

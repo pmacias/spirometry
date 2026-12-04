@@ -51,6 +51,8 @@ TABLES = {
     "v_counts": TRIAGE / "v_counts.csv",
     "v_ascension": TRIAGE / "v_ascension.csv",
     "v_band_effects": TRIAGE / "v_band_effects.csv",
+    "aa_weekly": TRIAGE / "aa_weekly.csv",
+    "aa_fits": TRIAGE / "aa_fits.csv",
     "builds": BUILDS,
 }
 
@@ -436,7 +438,7 @@ def placebo_offenders(interval, cut):
     s["lo"] = s.beta_pp - 2 * s.se_sel
     s["hi"] = s.beta_pp + 2 * s.se_sel
     s["passes"] = s.z_sel.abs() >= cut
-    s["card"] = s.pseudo_card.map(card_name) + np.where(s.fit_on == "upgraded offers",
+    s["card"] = s.pseudo_card.map(display_name) + np.where(s.fit_on == "upgraded offers",
                                                          " (upgraded)", "")
     s["character"] = s.color.str.title()
     s["patch_name"] = s.patch.map(patch_name)
@@ -548,6 +550,48 @@ BETA_SE = {"calibrated multiplicative": ("se_mult", "stable_se_mult"),
 
 def card_name(card_patch_id):
     return str(card_patch_id).split("@")[0].replace("_", " ").title()
+
+
+PATCH_NOTES_CARDS = ROOT / "reference" / "patch_notes_cards.csv"
+MINOR_WORDS = {"of", "and", "the", "in", "a", "an", "to", "for", "on", "at", "from", "with"}
+
+
+def _fallback_name(card_id):
+    """Title case with minor words lowercased after the first word: PILLAR_OF_CREATION ->
+    Pillar of Creation. Apostrophes can't be recovered from an id (MONARCHS_GAZE)."""
+    words = str(card_id).split("@")[0].replace("_", " ").lower().split()
+    return " ".join(w if i and w in MINOR_WORDS else w.capitalize()
+                    for i, w in enumerate(words))
+
+
+@st.cache_data
+def _display_names(mtime):
+    """card_id -> display name from reference/patch_notes_cards.csv (the wiki patch notes'
+    card names, as the card list spells them: "Monarch's Gaze"), open builds only."""
+    if not PATCH_NOTES_CARDS.exists():
+        return {}
+    n = pd.read_csv(PATCH_NOTES_CARDS, dtype=str, keep_default_na=False)
+    n = n[(n.card_id != "") & (n.card_name != "") & (n.in_card_list == "yes")
+          & ~n.version.map(blind.is_sealed)]
+    n = n.sort_values("date")
+    return dict(zip(n.card_id, n.card_name))            # the latest open spelling wins
+
+
+def display_name(card_id):
+    """A card's display name: the patch notes' spelling where they name the card, else
+    _fallback_name. Takes a card id or a card_patch_id."""
+    cid = str(card_id).split("@")[0]
+    mtime = PATCH_NOTES_CARDS.stat().st_mtime if PATCH_NOTES_CARDS.exists() else 0
+    return _display_names(mtime).get(cid) or _fallback_name(cid)
+
+
+def display_name_source(card_ids):
+    """How many of card_ids get a patch-notes name and how many the fallback."""
+    mtime = PATCH_NOTES_CARDS.stat().st_mtime if PATCH_NOTES_CARDS.exists() else 0
+    names = _display_names(mtime)
+    ids = pd.Series(pd.unique(pd.Series(card_ids).astype(str)))
+    hit = ids.isin(list(names))
+    return dict(cards=len(ids), from_patch_notes=int(hit.sum()), fallback=int((~hit).sum()))
 
 
 def beta_vs_stable(interval, include_cross=False):
@@ -726,3 +770,62 @@ def gate():
         add("clear fake effects, raw / ÷ 2.67", "i_fake_patch.csv, weeks 0-3",
             "7 of 14 / 1 of 14", f"{fc['raw']} of {fc['n']} / {fc['cal']} of {fc['n']}")
     return out
+
+
+# ------------------------------------------------------------- jump or trend (AA)
+
+AA_SPEC = "weeks -6..3"                    # the primary broken-line fit in aa_fits.csv
+AA_PATCH_LABEL = {"first": "MP1", "second": "MP2", "fake": "fake v0.103.2 → v0.103.3"}
+
+
+def pair_id(df):
+    return df.patch + "|" + df.color + "|" + df.fit_on + "|" + df.pseudo_card
+
+
+def jump_trend_pairs(include_fake=False):
+    """aa_fits.csv's primary rows (weeks -6..3), one per placebo pair: z, beta, the step d,
+    the trend part s × Δ, with display names and a pair id. No fits here."""
+    f = load("aa_fits")
+    f = f[f.spec == AA_SPEC].copy()
+    if not include_fake:
+        f = f[f.patch != "fake"]
+    f["pair_id"] = pair_id(f)
+    f["card"] = f.pseudo_card.map(display_name) + np.where(f.fit_on == "upgraded offers",
+                                                           " (upgraded)", "")
+    f["character"] = f.color.str.title()
+    f["patch_name"] = f.patch.map(AA_PATCH_LABEL)
+    f["row"] = f.patch_name + " · " + f.character
+    return f.reset_index(drop=True)
+
+
+def default_pair(pairs):
+    """The largest |z| in MP1 (else the largest overall)."""
+    p = pairs[pairs.patch == "first"]
+    p = p if len(p) else pairs
+    return p.loc[p.z.abs().idxmax(), "pair_id"]
+
+
+def jump_trend_weekly(pid):
+    """One pair's weekly cells (aa_weekly.csv) with 95% clustered intervals, and its fitted
+    broken line (aa_fits.csv, weeks -6..3) evaluated at the fitted weeks. Arithmetic only."""
+    w = load("aa_weekly")
+    w = w[pair_id(w) == pid].copy()
+    w["is_ref"] = w.is_ref.astype(str).str.lower() == "true"
+    w["lo_pp"] = w.coef_pp - 1.96 * w.se_pp
+    w["hi_pp"] = w.coef_pp + 1.96 * w.se_pp
+    w.loc[w.is_ref, ["lo_pp", "hi_pp"]] = 0.0
+    cells = w[~w.is_ref].sort_values("week")
+    f = load("aa_fits")
+    f = f[(pair_id(f) == pid) & (f.spec == AA_SPEC)]
+    line = pd.DataFrame(columns=["week", "fit_pp", "side"])
+    if len(f) and str(f.error.iloc[0]) in ("", "nan") and np.isfinite(f.s.iloc[0]):
+        r = f.iloc[0]
+        weeks = [int(x) for x in str(r.weeks_used).split()] + [-1]
+        rows = []
+        for side, ws in (("before", [x for x in weeks if x < 0]),
+                         ("after", [x for x in weeks if x >= 0])):
+            for x in sorted(set(ws)):
+                rows.append(dict(week=x, fit_pp=r.a + r.s * x + (r.d if x >= 0 else 0.0),
+                                 side=side))
+        line = pd.DataFrame(rows)
+    return cells, line, (f.iloc[0] if len(f) else None)

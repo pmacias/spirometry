@@ -93,6 +93,10 @@ def _frames():
     out["shake_rows"] = dd.shake_rows(with_units=True)
     out["ascension"] = dd.ascension_shares(levels=True)
     out["bp_table"] = dd.bp_table()
+    if dd.available("aa_fits") and dd.available("aa_weekly"):
+        jt = dd.jump_trend_pairs(include_fake=True)
+        out["jump or trend pairs"] = jt
+        out["jump or trend weekly"] = dd.jump_trend_weekly(dd.default_pair(jt))[0]
     for interval in dd.INTERVALS:
         out[f"beta_vs_stable {interval}"] = dd.beta_vs_stable(interval, include_cross=True)
         s = dd.placebo_offenders(interval, 2.0)
@@ -217,7 +221,7 @@ def test_offenders_counts_and_identities():
     n, r = dd.cross_patch_corr(raw)
     assert n == 95 and f"{r:+.2f}" == "+0.62"
     rep = dd.repeat_offenders(raw)
-    assert len(rep) == 12 and "Pillar Of Creation" in set(rep.card)
+    assert len(rep) == 12 and "Pillar of Creation" in set(rep.card)
 
 
 @pytest.mark.parametrize("interval", dd.INTERVALS)
@@ -247,3 +251,39 @@ def test_offenders_chart_marks_rarity_and_offscale():
     assert "below the cut" in spec and all(k in spec for k in charts.RARITY_COLOR)
     only = str(charts.forest_placebo(d[d.passes], "t", 30.0, "x", "|z| ≥ 4").to_dict())
     assert "below the cut" not in only and "off-scale" not in only
+
+
+# ------------------------------------------------------------- jump or trend (AA)
+
+def test_display_names():
+    assert dd.display_name("PILLAR_OF_CREATION") == "Pillar of Creation"
+    assert dd.display_name("MONARCHS_GAZE") == "Monarch's Gaze"          # from the patch notes
+    assert dd.display_name("PARRY@v0.103.2/patch") == dd.display_name("PARRY")
+    assert dd._fallback_name("DODGE_AND_ROLL") == "Dodge and Roll"         # fallback rule
+    assert dd._fallback_name("OF_THE_DEEP") == "Of the Deep"               # first word kept
+
+
+def test_jump_trend_tables_and_line():
+    pairs = dd.jump_trend_pairs()
+    assert set(pairs.patch) == {"first", "second"}
+    assert pairs.groupby("patch").size().to_dict() == {"first": 217, "second": 246}
+    assert "fake" in set(dd.jump_trend_pairs(include_fake=True).patch)
+    pid = dd.default_pair(pairs)
+    top = pairs[pairs.patch == "first"].z.abs().max()
+    assert abs(pairs.set_index("pair_id").loc[pid].z) == top
+    cells, line, fit = dd.jump_trend_weekly(pid)
+    assert len(cells) and (cells.hi_pp >= cells.lo_pp).all()
+    assert ((cells.hi_pp - cells.coef_pp) - 1.96 * cells.se_pp).abs().max() < 1e-9
+    # the line jumps by d at the release and climbs s per week on each side
+    b, a = line[line.side == "before"], line[line.side == "after"]
+    w0 = fit.a + fit.d
+    assert a.set_index("week").fit_pp.loc[0] == pytest.approx(w0)
+    assert b.set_index("week").fit_pp.loc[-1] == pytest.approx(fit.a - fit.s)
+
+
+def test_jump_trend_page_fake_toggle(app_env):
+    at = AppTest.from_string("import views\nviews.jump_trend()\n", default_timeout=120).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Pillar of Creation" in h.value for h in at.subheader)     # default: top MP1 |z|
+    at.checkbox(key="jt_fake").set_value(True).run()
+    assert not at.exception, [e.value for e in at.exception]

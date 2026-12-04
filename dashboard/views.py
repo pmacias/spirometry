@@ -54,6 +54,13 @@ GLOSSARY = {
     "York slope": "**York slope**: a straight-line fit that allows for error in both x and "
                   "y, weighting each point by both SEs.",
     "band": "**ascension band**: A0-1, A2-6, A7-10 (the split of offers closest to thirds).",
+    "broken line": "**broken line**: a straight line through a card's weekly gaps (weeks −6 to "
+                   "3, weighted by 1/SE²) that may jump at week 0: gap = a + s × week + d "
+                   "after the release. **d** is the jump (step) at the release, in pp; "
+                   "**s** the slope through it, in pp per week.",
+    "trend part": "**trend part s × Δ**: the slope times Δ, the distance in weeks between "
+                  "the mean offer times of the card's before and after blocks: what a steady "
+                  "trend alone would give the DiD. d is the step part.",
     "interval": "**interval** on charts: the effect ± 2 of the chosen SE, so a bar clears 0 "
                 "exactly when the tweak is clear.",
 }
@@ -297,7 +304,7 @@ def nothing():
         "same number of pairs; each blue tick below is one real card change.",
         "the grey bars would sit under the black curve, with robust sd near 1. Real card "
         "changes that did something would show as ticks far outside the grey.",
-        (f"the widest MP1 placebo is {dd.card_name(big.pseudo_card)} ({big.color}), raw z "
+        (f"the widest MP1 placebo is {dd.display_name(big.pseudo_card)} ({big.color}), raw z "
          f"{big.z:+.1f}: an unchanged card that 'moved' {big.beta_pp:+.1f} pp. Divided by "
          f"4.10 it is {big.z_mult:+.1f}." if big is not None else "—"),
         analogy="the placebos are a thermometer in a glass of water at a known temperature. "
@@ -432,6 +439,75 @@ def offenders():
                         "se_add", "z", "z_mult", "z_add_all", "tau_all", "z_sel", "passes"]]
                      .sort_values("z_sel", key=abs, ascending=False),
                      hide_index=True, width="stretch")
+
+
+# ------------------------------------------------------- 2c. jump or trend (triage AA)
+
+def jump_trend():
+    header("Jump or trend",
+           "for each unchanged card run as a placebo, does its gap to the controls jump at "
+           "the release, or drift steadily through it?",
+           "the strip of all placebo pairs; click a dot to see that card's weeks below.")
+    terms("placebo", "pick rate", "control", "weeks 0-3", "clustered SE", "z", "broken line",
+          "trend part")
+    if missing("aa_weekly", "aa_fits"):
+        return
+    fake = st.checkbox("add the fake patch (v0.103.2 → v0.103.3, no card changes)",
+                       key="jt_fake", help="Unchanged cards across a release that changed "
+                       "no card (triage I and AA part 4). Not a placebo of a real window.")
+    pairs = dd.jump_trend_pairs(include_fake=fake)
+    dd.check_privacy(pairs, "jump or trend pairs")
+    dd.assert_open_frame(pairs, "jump or trend pairs")
+    default = dd.default_pair(pairs)
+    counts = "; ".join(f"{p} {len(g)}" for p, g in pairs.groupby("patch_name", sort=False))
+    ev = st.altair_chart(charts.jump_trend_strip(
+        pairs, default, f"Placebo pairs by patch and character ({counts})"),
+        on_select="rerun", selection_mode="pair", key="jt_strip", width="stretch")
+    chosen = default
+    try:
+        picked = ev.selection.get("pair", []) if ev else []
+        if picked and picked[0].get("pair_id") in set(pairs.pair_id):
+            chosen = picked[0]["pair_id"]
+    except AttributeError:
+        pass
+    r = pairs.set_index("pair_id").loc[chosen]
+    cells, line, fit = dd.jump_trend_weekly(chosen)
+    dd.check_privacy(cells, "jump or trend weekly")
+    dd.assert_open_frame(cells, "jump or trend weekly")
+    st.subheader(f"{r.card} ({r.character}, {r.patch_name})")
+    st.altair_chart(charts.jump_trend_weekly(
+        cells, line, f"{r.card}: gap to controls by week, 95% clustered intervals"),
+        width="stretch")
+    if fit is not None and np.isfinite(fit.d):
+        st.markdown(
+            f"Placebo DiD (weeks 0-3): **{r.beta_pp:+.2f} pp**, raw z **{r.z:+.2f}**. "
+            f"Broken line (weeks {fit.weeks_used.replace(' ', ', ')}): step d "
+            f"**{fit.d:+.2f} pp** (SE {fit.se_d:.2f}), slope s **{fit.s:+.2f} pp/week** "
+            f"(SE {fit.se_s:.2f}), Δ {fit.delta_weeks:.2f} weeks, so trend part s × Δ "
+            f"**{fit.trend_pp:+.2f} pp**; d + s × Δ = {fit.step_plus_trend_pp:+.2f} pp. "
+            f"Lack of fit χ²/df {fit.chi2_df:.2f} on {int(fit.dof)} df.")
+    else:
+        st.markdown("No broken line for this pair (too few weeks on a side).")
+    st.caption("Default selection: the largest |z| in MP1. SEs of d and s use the weekly "
+               "cells' full clustered covariance (aa_fits.csv also has the naive ones).")
+    how_to_read(
+        "a dot is one unchanged card in one character's window, at its placebo z (weeks "
+        "0-3). Below, a dot is that card's gap to its controls in one week, relative to the "
+        "week before the release (week −1, the open square at 0); the bar is its 95% "
+        "clustered interval; the black segments are the fitted broken line, one before and "
+        "one from week 0.",
+        "the weekly dots would scatter around 0 within their bars on both sides of the "
+        "dashed line, and the strip's dots would sit mostly within ±2.",
+        f"{r.card}: d {fit.d:+.2f} pp against a trend part of {fit.trend_pp:+.2f} pp."
+        if fit is not None and np.isfinite(fit.d) else "—",
+        extra="Each build's own weeks only: offers of an old build played after the "
+              "release are left out, so week 0 onward is the new build. The broken line is "
+              "fitted on weeks −6 to 3; later weeks are shown, not fitted.")
+    source("triage/out_final/aa_fits.csv (z, beta_pp, d, s, a, se_d, se_s, delta_weeks, "
+           "trend_pp, weeks_used; spec weeks -6..3) and triage/out_final/aa_weekly.csv "
+           "(coef_pp, se_pp, n_offers by week). Arithmetic: ± 1.96 SE, the line a + s × week "
+           "+ d at the fitted weeks. Card names: reference/patch_notes_cards.csv where it "
+           "names the card.")
 
 
 # ------------------------------------------------------------ 3. where the shake lives
@@ -949,6 +1025,8 @@ PAGE_TABLES = {
                                 "triage/out_final/q_tau.csv"],
     "Unchanged cards that moved": ["triage/out_final/s_placebo_z.csv",
                                    "triage/out_final/q_tau.csv", "export.PLACEBO_FACTORS_H3"],
+    "Jump or trend": ["triage/out_final/aa_fits.csv", "triage/out_final/aa_weekly.csv",
+                      "reference/patch_notes_cards.csv"],
     "Where the shake lives": ["triage/out_final/v_beta_placebo_boundaries.csv",
                               "triage/out_final/v_beta_placebo_units.csv",
                               "triage/out_final/r_unit_tau.csv", "triage/out_final/q_tau.csv",
@@ -1059,6 +1137,7 @@ PAGES = [
     (scorecard, "Patch scorecard", "scorecard"),
     (nothing, "What nothing looks like", "placebo"),
     (offenders, "Unchanged cards that moved", "offenders"),
+    (jump_trend, "Jump or trend", "jump-or-trend"),
     (shake, "Where the shake lives", "shake"),
     (dose_response, "Dose-response", "dose-response"),
     (beta_vs_stable, "Beta vs stable", "beta-vs-stable"),

@@ -666,7 +666,8 @@ def jump_trend_strip(df, default_id, title):
     """Every placebo pair as a dot on the raw-z axis, one row per patch × character (colour
     repeats the row's character, so colour is never the only cue). A click selects a pair
     (selection "pair", field pair_id; default_id selected at first). df: pair_id, row,
-    character, card, patch_name, z, beta_pp, d, trend_pp."""
+    character, card, patch_name, z, beta_pp, d, trend_pp; optional T_step_scaled,
+    T_trend_scaled, T_fade_scaled (triage AB) go in the hover."""
     sel = alt.selection_point(name="pair", fields=["pair_id"], on="click",
                               value=[{"pair_id": default_id}])
     rank = df.groupby("row").cumcount()
@@ -681,6 +682,8 @@ def jump_trend_strip(df, default_id, title):
                alt.Tooltip("beta_pp:Q", title="beta (pp)", format="+.2f"),
                alt.Tooltip("d:Q", title="step d (pp)", format="+.2f"),
                alt.Tooltip("trend_pp:Q", title="trend s × Δ (pp)", format="+.2f")]
+    tooltip += [alt.Tooltip(f"{t}_scaled:Q", title=f"{t} (scaled χ² drop)", format=".1f")
+                for t in ("T_step", "T_trend", "T_fade") if f"{t}_scaled" in df]
     pts = alt.Chart(df).mark_point(filled=True, opacity=0.85).encode(
         x=alt.X("z:Q", title="placebo z, raw (clustered SE), weeks 0-3",
                 scale=alt.Scale(domain=[-lim, lim], nice=False)),
@@ -698,14 +701,23 @@ def jump_trend_strip(df, default_id, title):
 def jump_trend_weekly(cells, line, title):
     """weekly()'s chart (gap to controls by week, 95% clustered intervals, dashed line at the
     release) with the pair's fitted broken line on top: one segment before the release and
-    one from week 0. line: week, fit_pp, side."""
+    one from week 0. line: week, fit_pp, side and optionally model (one line per model, solid
+    for AA's line + step, dashed for AB's two slopes + step; the dash, not colour, tells them
+    apart)."""
     if line is None or not len(line):
         return weekly(cells, title)
     lim = nice_limit(robust_limit(cells.lo_pp, cells.hi_pp, cells.coef_pp))
-    ln = line.assign(week_x=line.week.astype(float), fit_c=line.fit_pp.clip(-lim, lim))
+    if "model" not in line or line.model.isna().all():
+        line = line.assign(model="line + step (AA)")
+    ln = line.assign(week_x=line.week.astype(float), fit_c=line.fit_pp.clip(-lim, lim),
+                     seg=line.model.astype(str) + " " + line.side.astype(str))
+    models = list(dict.fromkeys(ln.model))
+    dash = alt.StrokeDash("model:N", title="Fitted line",
+                          scale=alt.Scale(domain=models, range=[[1, 0], [6, 4]][:len(models)]),
+                          legend=alt.Legend(orient="bottom") if len(models) > 1 else None)
     fit = alt.Chart(ln).mark_line(color=FIT_LINE, strokeWidth=1.5, opacity=0.8).encode(
         x="week_x:Q", y=alt.Y("fit_c:Q", scale=alt.Scale(domain=[-lim, lim], nice=False)),
-        detail="side:N",
-        tooltip=[alt.Tooltip("week:Q"), alt.Tooltip("fit_pp:Q", title="fitted line (pp)",
-                                                    format="+.2f")])
+        detail="seg:N", strokeDash=dash,
+        tooltip=[alt.Tooltip("week:Q"), alt.Tooltip("model:N", title="fit"),
+                 alt.Tooltip("fit_pp:Q", title="fitted line (pp)", format="+.2f")])
     return weekly(cells, title, extra=(fit,))

@@ -53,6 +53,8 @@ TABLES = {
     "v_band_effects": TRIAGE / "v_band_effects.csv",
     "aa_weekly": TRIAGE / "aa_weekly.csv",
     "aa_fits": TRIAGE / "aa_fits.csv",
+    "ab_fits": TRIAGE / "ab_fits.csv",
+    "ab_tests": TRIAGE / "ab_tests.csv",
     "builds": BUILDS,
 }
 
@@ -776,6 +778,8 @@ def gate():
 
 AA_SPEC = "weeks -6..3"                    # the primary broken-line fit in aa_fits.csv
 AA_PATCH_LABEL = {"first": "MP1", "second": "MP2", "fake": "fake v0.103.2 → v0.103.3"}
+AB_TESTS = ["T_step_scaled", "T_trend_scaled", "T_fade_scaled"]   # triage AB, ab_tests.csv
+AB_LINE_NAME = {"LS": "line + step (AA)", "LSS": "two slopes + step (AB)"}
 
 
 def pair_id(df):
@@ -795,6 +799,14 @@ def jump_trend_pairs(include_fake=False):
     f["character"] = f.color.str.title()
     f["patch_name"] = f.patch.map(AA_PATCH_LABEL)
     f["row"] = f.patch_name + " · " + f.character
+    # triage AB's scaled chi^2 drops (1 df each), when ab_tests.csv is there
+    t = load("ab_tests")
+    if t is not None:
+        t = t.assign(pair_id=pair_id(t))[["pair_id"] + AB_TESTS]
+        f = f.merge(t, on="pair_id", how="left", validate="1:1")
+    else:
+        for c in AB_TESTS:
+            f[c] = np.nan
     return f.reset_index(drop=True)
 
 
@@ -805,9 +817,12 @@ def default_pair(pairs):
     return p.loc[p.z.abs().idxmax(), "pair_id"]
 
 
-def jump_trend_weekly(pid):
+def jump_trend_weekly(pid, lss=False):
     """One pair's weekly cells (aa_weekly.csv) with 95% clustered intervals, and its fitted
-    broken line (aa_fits.csv, weeks -6..3) evaluated at the fitted weeks. Arithmetic only."""
+    broken line (aa_fits.csv, weeks -6..3) evaluated at the fitted weeks. With lss=True and
+    ab_fits.csv there, the line frame also holds triage AB's two-slopes-plus-step fit (GLS):
+    a + s × week before, a + d + (s + c) × week from week 0. Column `model` names the fit.
+    Arithmetic only."""
     w = load("aa_weekly")
     w = w[pair_id(w) == pid].copy()
     w["is_ref"] = w.is_ref.astype(str).str.lower() == "true"
@@ -817,7 +832,7 @@ def jump_trend_weekly(pid):
     cells = w[~w.is_ref].sort_values("week")
     f = load("aa_fits")
     f = f[(pair_id(f) == pid) & (f.spec == AA_SPEC)]
-    line = pd.DataFrame(columns=["week", "fit_pp", "side"])
+    line = pd.DataFrame(columns=["week", "fit_pp", "side", "model"])
     if len(f) and str(f.error.iloc[0]) in ("", "nan") and np.isfinite(f.s.iloc[0]):
         r = f.iloc[0]
         weeks = [int(x) for x in str(r.weeks_used).split()] + [-1]
@@ -826,6 +841,15 @@ def jump_trend_weekly(pid):
                          ("after", [x for x in weeks if x >= 0])):
             for x in sorted(set(ws)):
                 rows.append(dict(week=x, fit_pp=r.a + r.s * x + (r.d if x >= 0 else 0.0),
-                                 side=side))
+                                 side=side, model=AB_LINE_NAME["LS"]))
+        g = load("ab_fits") if lss else None
+        g = g[pair_id(g) == pid] if g is not None else []
+        if len(g):
+            q = g.iloc[0]
+            for side, ws in (("before", [x for x in weeks if x < 0]),
+                             ("after", [x for x in weeks if x >= 0])):
+                for x in sorted(set(ws)):
+                    fit = q.LSS_a + q.LSS_s * x + ((q.LSS_d + q.LSS_c * x) if x >= 0 else 0.0)
+                    rows.append(dict(week=x, fit_pp=fit, side=side, model=AB_LINE_NAME["LSS"]))
         line = pd.DataFrame(rows)
     return cells, line, (f.iloc[0] if len(f) else None)

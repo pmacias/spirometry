@@ -343,6 +343,17 @@ evidence, low power" in MP2 (power 7%). Fake patch descriptive. Dashboard "Jump 
 line toggle and the three scaled drops. AA's readings stand. No factor, number, guide,
 `results/` or headline change. A SPIROMETRY.md line is proposed in TRIAGE AB, not applied. Not
 committed (git writes blocked in the sandbox). Next: Phil reviews the section.*
+*Status (CC, 2026-12-04): triage section AC (same-archetype cards dropped from tweak and
+placebo controls, `triage/scripts/ac_archetype_controls.py`), post hoc and exploratory;
+outputs in `triage/out_final/ac_*.csv`. Phil confirmed the rules, with edits, and they were
+filed before running. Primary (29 eligible tweaks): −0.011 calibrated SEs [−0.111, 0.085],
+MP1 +0.021, MP2 −0.065, all intervals including 0, so "no evidence that same-archetype controls
+bias the estimates". Placebo refits: paired change in robust sd MP1 +0.31 [−0.09, 0.72], MP2
++0.02 [−0.16, 0.36], so "no reading" and no flag. Verdicts changed: 2 of 32 under the saved
+factors (Debilitate MP1, Memento Mori MP1), and 1 under the refit factors. No factor, number,
+guide, dashboard, `results/` or headline change. Open item 23 (stale `n_control_cards` in
+`did_h3`) was added. A SPIROMETRY.md line is proposed in TRIAGE AC, not applied. Not committed
+(git writes blocked in the sandbox). Next: Phil reviews the section.*
 *Status (CC, 2026-11-11): triage section S (an additive calibration of the DiD errors, a
 declared sensitivity check, `triage/scripts/s_additive.py`) run on the saved tables, outputs
 in `triage/out_final/s_*.csv`; no factor, number or headline changes. The additive model
@@ -755,6 +766,19 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
    Make it run against `results_sample/` explicitly instead of skipping (CC; `results_dir` in
    `dashboard/data.py` picks the folder). Keep its `__main__` restore. *Done (CC, 2026-11-06):
    the test points `data.RESULTS` at an empty folder, so it runs with `results/` present.*
+23. Stale `n_control_cards` in `data/analysis/did_h3.parquet` (found in triage AC, 2026-12-04;
+   not fixed there). For 14 of the 43 tweaks, the stored count is 1 or 2 higher than the
+   controls in the fit's data (`did._subset`). Silent MP1 (9 tweaks, +1): Scare, whose one MP1
+   offer is after week 3, so it is a candidate control but has no offer in the weeks 0–3
+   data. Ironclad MP1 (2 tweaks, +1) and Necrobinder MP1 (3 tweaks, +2): cards not in today's
+   frame at all, which can't be named from the sandbox (`reference/raw/` is closed). Silent's
+   and Ironclad's fits reproduce exactly (relative ΔSE ≤ 1e-8), so for them only the stored
+   count differs. Necrobinder's reproduce β to 4e-9 but the SE only to a relative 8.5e-7.
+   That fits a saved frame with 2 extra control cards whose offers were all dropped as
+   singletons, which changes only the clustered SE's small-sample correction. Probable
+   filter: an older card-color map at save time (Ironclad, Necrobinder), and a count taken
+   before the weeks 0–3 filter (Silent's Scare). Phil: rerun `did_h3` with the current code, or note which count is
+   meant. No estimate or verdict depends on it.
 
 ## Decision log
 - Spire Codex export is the primary source; sts2runs.com only for cross-checks.
@@ -1890,3 +1914,25 @@ is 112 pages (96 before). Waits on Phil's review of the pilot before phase 2 (ch
   "no evidence, low power" in MP2. Implied X for T_step is above 1, so the placebo-scale power
   is too low for the real steps. AA's readings stand. Dashboard: LSS toggle and the drops on
   "Jump or trend".
+- Same-archetype controls (triage AC, exploratory, post hoc, 2026-12-04). Phil proposed it and
+  confirmed the rules, with edits, before running:
+  - Untouchable MP2 stays "undefined direction" (29 eligible);
+  - part 2's primary is the paired bootstrap of refit − saved robust sd on the refit pairs;
+  - upgraded-offers placebo pairs are refit too;
+  - the tweak-mean bootstraps are stratified by patch.
+
+  CC's choices, open to review:
+  - "Saved controls" are recounted from the fit data (`did._subset`), not taken from
+    `did_h3`'s stale count (item 23).
+  - The direction is `pick_rate_did`'s (upgrade-only tweaks count as undefined).
+  - The 50% / 5-left rule is applied per placebo fit.
+  - The no-drop gate was loosened to relative ΔSE < 1e-5 after Necrobinder MP1 reproduced at
+    8.5e-7.
+  - Part 2's first pass refit the 24 over-50% placebo fits, against the rule, and its summary
+    was seen. The tables apply the rule, and the reading is the same either way.
+
+  Outcomes: primary "no evidence" pooled and in each patch; part 1b descriptive; part 2 "no
+  reading" in both patches. Single tweaks move up to 0.74 calibrated SEs, star tweaks away from
+  the change, so the pooled zero is a cancellation across archetypes. No open item from the
+  rules (the primary did not read "noticeable", and part 2 raised no flag). Item 23 comes from
+  the checks.

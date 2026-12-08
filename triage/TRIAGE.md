@@ -7995,3 +7995,428 @@ Files: new `triage/scripts/ab_nested.py`, `triage/scripts/ab_plot.py`;
 `triage/out_final/ab_fits.csv`, `ab_phi.csv`, `ab_benchmark.csv`, `ab_tests.csv`,
 `ab_summary.csv`, `ab_classes.csv`. Changed: `dashboard/views.py`, `dashboard/diag_data.py`,
 `dashboard/charts.py`, `tests/test_dashboard.py`, `PLAN.md`, `README.md`, this section.
+
+## AC. Same-archetype cards in a tweak's controls — EXPLORATORY
+
+**EXPLORATORY, post hoc.** Proposed by Phil on 2026-12-04, after weekly plots of Regent
+"create" placebo cards. The idea: when a tweaked card's unchanged archetype-mates sit in its
+control group and move with it, the DiD subtracts part of the real effect. The question is
+whether tweak estimates move when same-archetype cards are dropped from their controls. Nothing
+here changes the calibration factors, the numbers module, the guide, the dashboard or any
+headline result. Script: `triage/scripts/ac_archetype_controls.py`. Tables:
+`triage/out_final/ac_*.csv`.
+
+**Why (context, not a reading).** TRIAGE P found that placebo z clusters by archetype (MP1
+robust sd 4.10 → 2.88 within archetype). A look-first script (`scripts/explore_step_spillover.py`,
+not committed and not a section) found that the release step (AB's LSS d) also clusters by
+archetype in both patches. It found no exposure-based (substitution) spillover once steps are
+standardized by their SE. In the weekly plots, Regent create placebo cards step up at MP1 and
+stay up (create members changed at MP1: Arsenal, Begone, Charge, Bundle of Joy, Collision
+Course, Heirloom Hammer). At MP2, where create had only bug fixes, they spike and then fade.
+Section F: complements bias a tweak's DiD toward zero, and substitutes push it away. Section Z
+part 3 is the template here: refit the tweaks with a set of cards dropped from their controls.
+
+### Rules, written before running (confirmed by Phil, 2026-12-04, with edits)
+
+Filed here before any AC estimate was computed. Git writes are blocked in this session, so no
+commit timestamps this order; the claim rests on this note. Before filing, the mates table
+(`ac_mates.csv`: labels, counts and eligibility, no estimates) was built, and a timing test was
+run. The timing test printed only gate results and timings, no shifts.
+
+- **Primary:** the mean `shift_toward` across part 1's ELIGIBLE tweaks, in calibrated-SE units
+  (saved factors), with a 95% interval from resampling tweaks. Both patches pooled, then each
+  patch:
+  - interval above 0 and mean ≥ 0.25: same-archetype controls pull estimates toward zero by a
+    noticeable amount (complement spillover into the controls);
+  - interval above 0 and mean < 0.25: detectable but small;
+  - interval includes 0: no evidence that same-archetype controls bias the estimates;
+  - interval below 0: the opposite (substitution-like) direction.
+- **Why 0.25:** in calibrated-SE units it is about 1 raw (clustered) SE in MP1 (factor 4.10) and
+  about 0.7 raw SE in MP2 (factor 2.67). That is a shift as large as the sampling noise of one
+  estimate. It is a judgment call, not derived from the data.
+- **Part 1b:** if the pooled random-drop mean's interval excludes 0, also report the primary
+  mean minus the random-drop mean, and read the primary rule on that difference instead.
+  Otherwise part 1b is descriptive (the yardstick for part 3).
+- **Part 2** (as changed by Phil on 2026-12-04, before any estimate; the prompt's version is
+  below). Report the refit factors, and change no factor.
+  - Primary comparison, per patch: the robust sd of raw z on the refit pairs, saved against
+    refit. Its interval comes from a paired bootstrap of the difference (refit − saved, the same
+    pseudo-card resamples, 2,000 draws).
+  - Interval entirely below 0: part of what the calibration treats as noise is archetypes moving
+    together. The saved factors may then be too wide for tweaks with mates in their controls,
+    and some "not clear" tweaks could be clear under archetype-aware controls. This becomes an
+    open item for Phil.
+  - Interval entirely above 0: dropping the mates made the controls noisier than the co-movement
+    they removed. Flagged for Phil.
+  - Interval includes 0: no reading.
+  - The full-definition factor (all 463 pairs, saved and refit) is reported beside it,
+    descriptively.
+  - *Prompt's version, replaced:* compare the refit factor with the saved factor's 95% interval
+    (below → "too wide", above → "noisier", inside → no reading).
+- **Part 3** is descriptive and post hoc, with no reading of its size.
+- **The labels are not a grouping from the data.** Archetypes are Claude's reading of card text
+  (section P). A data-driven grouping (cards picked into the same decks) is not done here.
+- **The question is narrow.** This tests whether same-archetype controls change the estimates.
+  It does not test why archetypes move together (spillover from the window's changes, non-card
+  content, or shifts in player strategy).
+- **Signing note.** A shift is signed toward the change, not away from zero. The saved β already
+  contains the mates' noise with a minus sign, so signing by the saved β would make shifts lean
+  toward zero even with no effect. The change direction is fixed by the patch, independently
+  of the run data.
+
+Definitions (from the prompt):
+- **Archetypes:** the `archetypes` column of `p_archetypes.csv` for the fit's own window (space
+  separated; a card can have several).
+- **Mates:** unchanged cards of the same character and window that share at least one archetype
+  with the treated card and are in its saved control group.
+- **Eligibility for the primary test,** fixed before running:
+  - at least one archetype and at least one mate in the controls;
+  - a defined toward-the-change sign;
+  - mates are at most 50% of the saved controls, and at least 5 controls remain after the drop.
+  
+  A tweak failing the direction or 50% / 5-left condition is still refit and reported, but it
+  is left out of the primary mean.
+- **Units and verdicts:**
+  - shift = refit β − saved β, in pp;
+  - shift_toward = sign × shift;
+  - calibrated-SE units = shift / (saved SE × factor);
+  - clear = |β| > 2 × SE × factor.
+- **Part 1b:** for each refit tweak, k = its number of mates, drawn at random from its non-mate
+  controls. There are R = 30 draws per tweak.
+- **Part 2 (placebos):** each pseudo card's mates are found by the same rule, using the pseudo
+  card's archetypes. Pairs with no archetype, and pairs failing the 50% / 5-left rule, keep their
+  saved fit.
+
+Choices made in applying the prompt (CC's), also before running:
+- **Saved control group** means the cards in `did._subset`'s fit data other than the treated
+  card: the same horizon, offers (upgraded for upgrade-only tweaks) and ascension filter as
+  the fit. That is what `fit_did`'s `n_control_cards` counts. Refitting with nothing dropped
+  reproduces every saved β and SE (gate: |Δ| < 1e-9). However, `did_h3.parquet`'s stored
+  `n_control_cards` is higher than this recount by 1 for 11 tweaks and by 2 for 3; the other 29
+  agree. Since β and SE reproduce, the fit data are the same, and the stored count looks stale.
+  Both counts are kept in `ac_mates.csv`, and the recount is used.
+- **Toward-the-change sign** is `pick_rate_did`'s: sign(dose_x) = sign(direction × log_ratio).
+  It is defined where `toward_change` is not blank. `export.toward_change` leaves it blank for
+  mixed-direction tweaks (Leading Strike MP1, Reflect MP2) and for upgrade-only tweaks (Serpent
+  Form MP1, Royalties MP2, Untouchable MP2: "no single direction to compare"). So the three
+  upgrade-only tweaks count as "undefined direction". Serpent Form and Royalties have no
+  archetype anyway, so this choice decides only Untouchable MP2 (discard, 17 mates). The gate
+  checks that sign × all-weeks β reproduces `toward_change`, and that the sign matches the
+  `change` column.
+  *Phil, 2026-12-04:* Untouchable MP2 stays "undefined direction" (29 eligible, matching
+  `pick_rate_did`), and it is listed in part 3 descriptively.
+- **Placebo pairs:** as filed, only all-offers fits were to be refit. *Phil's edit
+  (2026-12-04):* refit the upgraded-offers pairs too if the same code can. It can, because
+  `placebo_fit` takes `upgraded=True` as `placebo_h3` did, and the controls and mates are read
+  from that fit's data. So all 860 fits go through the same rule. The 50% / 5-left rule is applied per fit. The fits of one pair
+  share their controls, and the script stops if a pair is partly refit.
+- **Seeds and intervals:**
+  - random drops: seed (20261204, crc32 of card_patch_id), so a tweak gets the same draws
+    whichever other tweaks run;
+  - tweak means: 2,000 resamples of tweaks, seed 20261204, **stratified by patch** (Phil's
+    edit, 2026-12-04), so every pooled draw keeps 18 MP1 and 11 MP2 tweaks;
+  - part 1b's pooled mean: the per-tweak random-drop means, resampled by tweak in the same
+    stratified way;
+  - placebo robust sd: 2,000 resamples of pseudo cards (as in Z).
+- **"MP1 Regent create tweaks"** (part 3 and the concentration check) are the MP1 Regent tweaks
+  labelled create: Collision Course and Heirloom Hammer.
+- **"Archetypes whose placebo cards moved together"** are `p_posthoc_archetypes.csv` rows (P's
+  post hoc table: archetypes with at least 2 all-offers pairs) with |mean z| ≥ 2, in the
+  tweak's window and color.
+
+### The mates table (computed before the rules were filed; no estimates) [computed]
+
+`ac_mates.csv`, one row per tweak (43):
+- archetypes;
+- the toward-the-change sign;
+- saved controls (recount), plus `did_h3`'s stored count;
+- mates, their share of the controls and the controls left;
+- mates per archetype;
+- eligibility, with the reason;
+- the mates' names.
+
+| | MP1 | MP2 | Both |
+|---|---|---|---|
+| Tweaks | 26 | 17 | 43 |
+| No archetype (not refit) | 7 | 4 | 11 |
+| No mate in controls | 0 | 0 | 0 |
+| Refit in part 1 | 19 | 13 | 32 |
+| Undefined direction (refit, left out) | 1 (Leading Strike) | 2 (Reflect, Untouchable) | 3 |
+| Mates > 50% or < 5 left | 0 | 0 | 0 |
+| **Eligible for the primary** | **18** | **11** | **29** |
+
+- **Tweaks with no archetype:** Danse Macabre, Glitterstream, I Am Invincible, Patter, Grand
+  Finale, Serpent Form and Skewer (MP1); Uproar, The Scythe, Patter and Royalties (MP2).
+- **The 50% / 5-left rule removes no tweak.** The largest share is Gather Light and Solar Strike
+  (MP1 star, 25 of 56 = 45%). Next come Crescent Spear and Reflect (MP2 star, 26 of 67 = 39%)
+  and Corrosive Wave (draw + poison, 20 of 65 = 31%).
+- **Every refit tweak has a random-drop benchmark,** since every one has at least k non-mates.
+- **Placebos:** of the 800 all-offers placebo fits, 154 have a pseudo card with no archetype and
+  24 fail the 50% / 5-left rule (both keep their saved fit). 622 are refit.
+
+### Runtime estimate (timing test, before the full run)
+
+`--time` (MP1 Regent window only; the gates passed): tweak fit 1.8 s median, placebo fit
+1.4 s, window load 4–6 s.
+- **Part 1:** 43 gate fits + 32 mate refits + 32 × 30 random draws = 1,035 fits. That is about
+  30 min at the timing test's speed. MP2 frames are up to twice as large, so the estimate is
+  30–60 min.
+- **Part 2:** 622 refits + 18 gates, about 15–30 min.
+- **Total:** about 1–1.5 h, under the 2-hour limit, so R = 30 stays.
+
+### Answer
+
+**No evidence that same-archetype controls bias the tweak estimates.**
+- **Primary [computed].** Across the 29 eligible tweaks, dropping the mates moves β toward the
+  change by −0.011 calibrated SEs [−0.111, 0.085]. By patch: MP1 +0.021 [−0.135, 0.166] (18
+  tweaks) and MP2 −0.065 [−0.158, 0.007] (11 tweaks). All three intervals include 0, so the
+  rule reads "no evidence that same-archetype controls bias the estimates" each time.
+- **Random-drop benchmark [computed].** Dropping the same number of random non-mate controls
+  moves estimates by +0.035 [−0.013, 0.095] pooled. That interval includes 0, so part 1b is
+  descriptive and the rule is read on the primary itself.
+- **Placebos (part 2) [computed].** Refitting the placebo pairs without their mates leaves the
+  robust sd of z statistically unchanged in both patches: MP1 +0.31 [−0.09, 0.72], MP2 +0.02
+  [−0.16, 0.36] on the refit pairs. The rule gives "no reading", so no flag is raised.
+- **Verdicts [computed].** Two verdicts change under the saved factors: Debilitate MP1 and
+  Memento Mori MP1 both go from not clear to clear. Under part 2's refit factors, only Memento
+  Mori changes, and it clears in the direction opposite to its buff.
+- **The pooled mean is a near-cancellation [inferred].** Individual tweaks move by up to 0.74
+  calibrated SEs, in both directions. The pooled result does not depend mostly on the two MP1
+  Regent create tweaks or on the single largest shift (see the concentration check).
+
+### Checks [computed]
+
+- **Gates.** All gates passed:
+  - `did_h3` agrees with `pick_rate_did`'s weeks 0–3 β and SE (to 1e-6, the file's rounding).
+  - sign(dose_x) × all-weeks β reproduces `toward_change`, and the sign agrees with `change`.
+  - The saved calibrated verdicts reproduce `clearly_nonzero_h_cal`.
+  - `placebo_pairs(placebo_h3)` reproduces `s_placebo_z.csv`, and its robust sds round to
+    4.10 / 2.67.
+- **No-drop refits.** All 43 tweaks refit with nothing dropped reproduce `did_h3`: max |Δβ|
+  3.6e-9, max relative |ΔSE| 8.5e-7. 18 placebo fits (2 per window) reproduce their saved z
+  (relative tolerance 1e-5).
+- **The tolerance was loosened, which needs saying.** The first run stopped at an absolute
+  1e-9 SE gate on Necrobinder MP1, where the relative ΔSE is 8.5e-7 for all three tweaks. Every
+  other window reproduces to a relative 1e-8 or better. The gate is now |Δβ| < 1e-8 and
+  relative |ΔSE| < 1e-5. The cause is the stale control count (next item).
+- **Stale `n_control_cards` in `did_h3` (Phil asked for the cards).** The stored count is
+  higher than the controls in the fit's data for 14 tweaks:
+  - **Silent MP1 (9 tweaks, +1): Scare.** It has one MP1 offer, after week 3, so it is a
+    candidate control (`control_cards` with the frame) with no offer in the weeks 0–3 data.
+    Guess: the stored count was taken before the horizon filter.
+  - **Ironclad MP1 (2 tweaks, +1) and Necrobinder MP1 (3 tweaks, +2): not identifiable here.**
+    The extra cards are not in today's frame at all, and the card list in `reference/raw/` is
+    closed to this session. The cards uncolored in the frame's runs are mod or colorless ids
+    and Grapple (removed, no color on file). Ironclad's fits reproduce exactly. Necrobinder's
+    SE differs by a relative 8.5e-7, which fits 2 extra control cards whose offers were all
+    dropped as singletons (β unchanged, only the small-sample correction moves). Guess: the
+    saved fit used an older card-color map.
+
+  PLAN.md Next up item 23 records this as an open item. It is not fixed here, and no AC result
+  depends on it, because the recount is what the fits use.
+- **Mates.** Each refit's mates match `ac_mates.csv` (the script checks). The refit's
+  control count equals the recount minus the mates.
+
+### Part 1. Tweaks refit without their mates [computed]
+
+Table `ac_tweaks.csv` (the 32 refit tweaks). β and SE are in pp. A shift is in saved-SE units
+(raw) and in calibrated-SE units (saved SE × 4.10 / 2.67), signed toward the change. "Random"
+is part 1b's mean (sd) of the same quantity over 30 random drops of k non-mates. "≥" is the
+share of random draws whose shift_toward is at least the mates'.
+
+| Tweak | Archetypes | Mates / controls | β saved → refit | SE saved → refit | Shift (raw SEs) | Shift toward (cal.) | Random mean (sd) | ≥ | Clear |
+|---|---|---|---|---|---|---|---|---|---|
+| Fight Me! (MP1) | strength | 5 / 67 | 7.73 → 7.48 | 0.62 → 0.62 | −0.40 | −0.10 | +0.01 (0.05) | 0.97 | yes → yes |
+| Hemokinesis (MP1) | hp_loss | 8 / 67 | 4.23 → 4.78 | 0.62 → 0.63 | +0.88 | +0.21 | −0.03 (0.04) | 0.00 | no → no |
+| Debilitate (MP1) | debuff | 6 / 70 | 6.06 → 6.31 | 0.75 → 0.76 | +0.33 | +0.08 | −0.01 (0.03) | 0.00 | no → **yes** |
+| Sculpting Strike (MP1) | ethereal | 11 / 70 | −0.27 → −0.11 | 0.39 → 0.41 | +0.41 | +0.10 | −0.05 (0.08) | 0.00 | no → no |
+| Collision Course (MP1) | create | 7 / 56 | 5.70 → 6.27 | 0.36 → 0.37 | +1.58 | +0.39 | −0.04 (0.10) | 0.00 | yes → yes |
+| Gather Light (MP1) | star | 25 / 56 | 2.33 → 0.99 | 0.52 → 0.54 | −2.58 | −0.63 | +0.48 (0.12) | 1.00 | no → no |
+| Heirloom Hammer (MP1) | create | 7 / 56 | 0.15 → 0.69 | 0.88 → 0.88 | +0.62 | +0.15 | −0.03 (0.04) | 0.00 | no → no |
+| Kingly Kick (MP1) | draw | 7 / 56 | 2.79 → 2.75 | 0.67 → 0.67 | −0.06 | −0.01 | −0.01 (0.07) | 0.53 | no → no |
+| Parry (MP1) | forge | 8 / 56 | 14.13 → 14.32 | 0.74 → 0.75 | +0.27 | +0.07 | −0.02 (0.05) | 0.03 | yes → yes |
+| Refine Blade (MP1) | forge | 8 / 56 | 4.56 → 4.76 | 0.45 → 0.47 | +0.43 | +0.10 | +0.00 (0.12) | 0.20 | yes → yes |
+| Solar Strike (MP1) | star | 25 / 56 | −2.07 → −3.41 | 0.44 → 0.47 | −3.02 | −0.74 | +0.58 (0.14) | 1.00 | no → no |
+| Wrought in War (MP1) | forge | 8 / 56 | 0.68 → 0.88 | 0.40 → 0.42 | +0.48 | +0.12 | −0.02 (0.12) | 0.10 | no → no |
+| Anticipate (MP1) | dexterity | 2 / 65 | −4.01 → −3.93 | 0.37 → 0.37 | +0.23 | −0.06 | +0.01 (0.07) | 0.83 | yes → yes |
+| Corrosive Wave (MP1) | draw poison | 20 / 65 | −15.32 → −15.67 | 1.14 → 1.15 | −0.31 | +0.08 | −0.01 (0.05) | 0.03 | yes → yes |
+| Flick-Flack (MP1) | discard | 13 / 65 | −6.76 → −7.69 | 0.42 → 0.44 | −2.20 | +0.54 | −0.16 (0.10) | 0.00 | yes → yes |
+| Leading Strike (MP1) † | create shiv | 11 / 65 | 9.11 → 9.19 | 0.46 → 0.48 | +0.17 | — | — | — | yes → yes |
+| Memento Mori (MP1) | discard | 13 / 65 | −3.95 → −4.87 | 0.54 → 0.55 | −1.70 | −0.42 | +0.12 (0.07) | 1.00 | no → **yes** |
+| Pinpoint (MP1) | skill_play | 6 / 65 | −7.50 → −7.54 | 0.66 → 0.66 | −0.06 | +0.02 | −0.01 (0.05) | 0.40 | yes → yes |
+| Untouchable (MP1) | discard | 13 / 65 | −8.14 → −9.07 | 0.47 → 0.48 | −2.00 | +0.49 | −0.11 (0.10) | 0.00 | yes → yes |
+| Hyperbeam (MP2) | focus | 4 / 74 | −0.28 → −0.42 | 0.86 → 0.86 | −0.16 | −0.06 | +0.00 (0.02) | 1.00 | no → no |
+| Synthesis (MP2) | power_play | 5 / 74 | 0.95 → 0.92 | 0.65 → 0.66 | −0.04 | −0.02 | +0.01 (0.04) | 0.77 | no → no |
+| Juggernaut (MP2) | block_payoff | 3 / 74 | −2.00 → −2.05 | 1.11 → 1.12 | −0.04 | −0.01 | −0.00 (0.02) | 0.80 | no → no |
+| Unrelenting (MP2) | attack_play | 12 / 74 | 4.35 → 4.25 | 0.76 → 0.76 | −0.13 | −0.05 | +0.01 (0.04) | 0.83 | yes → yes |
+| Death March (MP2) | draw | 6 / 75 | 1.06 → 1.09 | 0.66 → 0.66 | +0.05 | +0.02 | −0.01 (0.04) | 0.23 | no → no |
+| Debilitate (MP2) | debuff | 7 / 75 | 1.87 → 2.08 | 0.87 → 0.87 | +0.25 | −0.09 | +0.01 (0.03) | 1.00 | no → no |
+| Sic 'Em (MP2) | osty | 20 / 75 | 2.23 → 2.06 | 0.90 → 0.93 | −0.19 | −0.07 | +0.04 (0.05) | 0.97 | no → no |
+| Bulwark (MP2) | forge | 8 / 67 | 2.37 → 1.98 | 1.07 → 1.09 | −0.37 | +0.14 | −0.02 (0.04) | 0.00 | no → no |
+| Crescent Spear (MP2) | star | 26 / 67 | −0.40 → −1.11 | 0.58 → 0.61 | −1.23 | −0.46 | +0.25 (0.20) | 1.00 | no → no |
+| Furnace (MP2) | forge | 8 / 67 | −0.52 → −0.93 | 1.04 → 1.06 | −0.39 | −0.15 | +0.02 (0.05) | 1.00 | no → no |
+| Reflect (MP2) † | star | 26 / 67 | 3.42 → 2.71 | 1.01 → 1.02 | −0.70 | — | — | — | no → no |
+| Pounce (MP2) | skill_play | 6 / 74 | 1.95 → 2.02 | 0.64 → 0.64 | +0.11 | +0.04 | −0.01 (0.04) | 0.10 | no → no |
+| Untouchable (MP2) † | discard | 17 / 74 | −0.72 → −0.54 | 1.28 → 1.30 | +0.14 | — | — | — | no → no |
+
+† Undefined direction: refit, and left out of the primary and the benchmark (no signed shift).
+
+| Statistic (eligible tweaks, calibrated SEs, stratified bootstrap) | Both (29) | MP1 (18) | MP2 (11) |
+|---|---|---|---|
+| **Mates shift_toward (primary)** | **−0.011 [−0.111, 0.085]** | **+0.021 [−0.135, 0.166]** | **−0.065 [−0.158, 0.007]** |
+| Rule | no evidence | no evidence | no evidence |
+| Random-drop mean shift_toward (1b) | +0.035 [−0.013, 0.095] | +0.039 [−0.033, 0.133] | +0.027 [−0.002, 0.074] |
+| Mates minus random mean | −0.046 [−0.204, 0.095] | −0.018 [−0.262, 0.194] | −0.092 [−0.230, 0.009] |
+| Mates \|shift\| (size, no sign) | 0.186 [0.123, 0.258] | 0.238 [0.144, 0.349] | 0.100 [0.044, 0.184] |
+| Random-drop sd of draws (unsigned) | 0.069 | 0.078 | 0.053 |
+
+The raw shift without signing (β refit − saved) is −0.087 [−0.187, −0.002] pooled. It was not
+declared, and it says nothing about bias toward or away from the change. It is listed in
+`ac_random_drop_summary.csv`, with no reading.
+
+**Part 1b [computed].** The pooled random-drop mean's interval includes 0 (+0.035 [−0.013,
+0.095]), so by the rule it is descriptive.
+
+**Per-tweak sizes [inferred].** Dropping the mates moves single estimates more than dropping
+random controls does. The mates' mean |shift| is 0.19 calibrated SEs, against a typical
+random-draw sd of 0.07. In 15 of the 29 eligible tweaks, the mates' shift is at an extreme of
+its own random distribution (share ≥ at 0.00–0.03 or 0.97–1.00). So same-archetype controls do
+carry information specific to each tweak. The directions cancel across tweaks, though: 12 of 18
+MP1 shifts and 3 of 11 MP2 shifts are positive. The largest shifts are the star tweaks.
+Dropping 25–26 star cards moves Gather Light, Solar Strike and Crescent Spear away from the
+change (−0.46 to −0.74), while dropping the same number of random non-star cards moves them
+toward it (+0.25 to +0.58). That is the substitution-like direction for that archetype, at the
+size of a few tenths of a calibrated SE. The discard tweaks split: Flick-Flack and Untouchable
+(nerfs) +0.5, Memento Mori (buff) −0.4. All three moved down by about 1 pp, so the discard
+mates were moving up with them. Toward the change for the nerfs means away from it for the buff.
+
+### Part 2. Placebos refit without their mates [computed]
+
+Tables `ac_placebo.csv` (463 pairs: status, mates, saved and refit z) and
+`ac_placebo_summary.csv`.
+- **Fits.** All 860 saved fits went through the rule: 672 refit, 164 with no archetype on the
+  pseudo card, and 24 with mates > 50% of controls (both of the latter keep their saved fit).
+- **Upgraded-offers pairs.** Phil's edit asked for these to be refit if the same code could.
+  It could, and 50 of the 60 were refit (16 MP1, 34 MP2); 10 have no archetype.
+- **Over-50% fits.** These are Regent pseudo cards in star (with create, forge, or draw and
+  skill_play; 22 fits) and Defect pseudo cards in orb (2 fits). They make up 9 pairs (4 MP1, 5
+  MP2).
+- **Refit pairs:** 169 MP1, 193 MP2.
+
+| Patch | Scope | Pairs | Robust sd saved [95%] | Robust sd refit [95%] | Refit − saved (paired) [95%] | Median \|Δz\| | Mean Δz | corr |
+|---|---|---|---|---|---|---|---|---|
+| MP1 | **refit pairs (primary)** | 169 | 4.06 [3.41, 4.83] | 4.36 [3.68, 5.18] | **+0.31 [−0.09, 0.72]** | 0.23 | −0.27 | 0.993 |
+| MP1 | all pairs (factor definition) | 217 | 4.10 [3.42, 4.72] | 4.36 [3.67, 5.02] | +0.25 [−0.07, 0.60] | 0.13 | −0.21 | 0.993 |
+| MP1 | all-offers pairs | 197 | 4.23 [3.57, 4.93] | 4.44 [3.81, 5.23] | +0.21 [−0.14, 0.66] | 0.15 | −0.23 | 0.993 |
+| MP2 | **refit pairs (primary)** | 193 | 2.74 [2.22, 3.24] | 2.76 [2.28, 3.45] | **+0.02 [−0.16, 0.36]** | 0.17 | +0.01 | 0.994 |
+| MP2 | all pairs (factor definition) | 246 | 2.68 [2.25, 3.15] | 2.74 [2.28, 3.28] | +0.06 [−0.14, 0.29] | 0.12 | +0.01 | 0.995 |
+| MP2 | all-offers pairs | 206 | 2.95 [2.39, 3.49] | 2.98 [2.47, 3.71] | +0.03 [−0.12, 0.43] | 0.14 | +0.01 | 0.995 |
+
+- **Rule:** both paired intervals include 0, so the reading is "no reading". Neither flag is
+  raised, and no factor changes.
+- **Full-definition refit factors (descriptive):** 4.36 for MP1 and 2.74 for MP2, against the
+  saved 4.10 and 2.67.
+- **Direction [inferred].** Both point estimates go up rather than down. Taking the mates out
+  of placebo controls does not shrink the placebo spread, so archetype co-movement in the
+  controls is not a visible part of what the factors calibrate.
+
+### Part 3. Descriptive (post hoc subset) [computed]
+
+Table `ac_part3.csv` (all 32 refit tweaks, with flags).
+
+**How the subset was chosen.** It was picked after looking. It holds the MP1 Regent create
+tweaks (Collision Course, Heirloom Hammer) and every tweak whose archetype had |mean placebo z|
+≥ 2 in its window (`p_posthoc_archetypes.csv`). Untouchable MP2 (undefined direction) is
+listed at Phil's request. No reading of size.
+
+| Tweak | Archetype (P's mean placebo z) | β saved → refit (pp) | Shift toward (cal.) | Random mean (sd) | (mates − random) / sd |
+|---|---|---|---|---|---|
+| Collision Course (MP1) | create (+6.50) | 5.70 → 6.27 | +0.39 | −0.04 (0.10) | +4.3 |
+| Heirloom Hammer (MP1) | create (+6.50) | 0.15 → 0.69 | +0.15 | −0.03 (0.04) | +4.4 |
+| Fight Me! (MP1) | strength (−4.62) | 7.73 → 7.48 | −0.10 | +0.01 (0.05) | −2.3 |
+| Hemokinesis (MP1) | hp_loss (+6.34) | 4.23 → 4.78 | +0.21 | −0.03 (0.04) | +5.9 |
+| Debilitate (MP1) | debuff (+3.65) | 6.06 → 6.31 | +0.08 | −0.01 (0.03) | +2.9 |
+| Sculpting Strike (MP1) | ethereal (+2.04) | −0.27 → −0.11 | +0.10 | −0.05 (0.08) | +2.0 |
+| Gather Light (MP1) | star (−2.11) | 2.33 → 0.99 | −0.63 | +0.48 (0.12) | −9.1 |
+| Solar Strike (MP1) | star (−2.11) | −2.07 → −3.41 | −0.74 | +0.58 (0.14) | −9.4 |
+| Anticipate (MP1) | dexterity (+3.10) | −4.01 → −3.93 | −0.06 | +0.01 (0.07) | −0.8 |
+| Corrosive Wave (MP1) | draw (−2.52) | −15.32 → −15.67 | +0.08 | −0.01 (0.05) | +1.6 |
+| Flick-Flack (MP1) | discard (−5.91) | −6.76 → −7.69 | +0.54 | −0.16 (0.10) | +6.8 |
+| Memento Mori (MP1) | discard (−5.91) | −3.95 → −4.87 | −0.42 | +0.12 (0.07) | −7.4 |
+| Untouchable (MP1) | discard (−5.91) | −8.14 → −9.07 | +0.49 | −0.11 (0.10) | +6.1 |
+| Hyperbeam (MP2) | focus (−3.06) | −0.28 → −0.42 | −0.06 | +0.00 (0.02) | −2.7 |
+| Debilitate (MP2) | debuff (+2.21) | 1.87 → 2.08 | −0.09 | +0.01 (0.03) | −3.1 |
+| Bulwark (MP2) | forge (−2.89) | 2.37 → 1.98 | +0.14 | −0.02 (0.04) | +3.7 |
+| Furnace (MP2) | forge (−2.89) | −0.52 → −0.93 | −0.15 | +0.02 (0.05) | −3.2 |
+| Untouchable (MP2) † | discard (not in P's table) | −0.72 → −0.54 | — | — | — |
+
+**Verdict changes** (clear = |β| > 2 × SE × factor; all 32 refit tweaks):
+- Under the saved factors (4.10 / 2.67): 2 of 32. Debilitate MP1 goes no → yes (|z_cal| 1.96 →
+  2.03). Memento Mori MP1 goes no → yes (1.78 → 2.16, in the direction opposite to its buff).
+- Under part 2's full-definition refit factors (4.36 / 2.74): 1 of 32, Memento Mori MP1.
+  Debilitate stays below 2 under 4.36.
+
+**Concentration check** (primary mean, calibrated SEs, stratified bootstrap):
+- all 29: −0.011 [−0.111, 0.085];
+- without the MP1 Regent create tweaks (27): −0.032 [−0.137, 0.066];
+- without the single largest |shift_toward|, Solar Strike (28): +0.015 [−0.075, 0.102].
+
+The pooled result does not depend mostly on these few cards.
+
+### What this does not settle
+
+- **Why archetypes move together.** This tests whether same-archetype controls change the
+  estimates. It does not test why archetypes move (spillover from the window's changes,
+  non-card content, players' strategy shifts).
+- **The labels.** Archetypes are Claude's keyword reading of card text (section P), and broad
+  ones (star, draw, orb) mix makers and payoffs. A data-driven grouping (cards picked into the
+  same decks) is not done here, and it could give a different set of mates.
+- **Cancellation is not absence [inferred].** Single tweaks move by up to 0.74 calibrated SEs
+  when their mates go, beyond what random drops of the same size do. The pooled mean is near 0
+  because the signs differ by archetype (star away from the change, create and several others
+  toward it). The primary asks about a systematic pull across tweaks, and there is none. It
+  does not say any single estimate is free of archetype effects.
+- **Power.** 29 tweaks give a pooled interval about ±0.1 calibrated SEs wide, so a systematic
+  pull of 0.25 would have been seen. A smaller one, or one confined to one patch, would not.
+  MP2's interval reaches only +0.007.
+- **Post hoc.** The question came from looking at Regent create placebo plots. Part 3's subset
+  was chosen after looking.
+
+### Suggested SPIROMETRY.md edit (text only, not applied)
+
+Under "Placebo calibration of the DiD errors", after the carryover paragraph (triage Z):
+
+> **Same-archetype controls** (triage AC, post hoc, weeks 0–3;
+> `triage/scripts/ac_archetype_controls.py`, `triage/out_final/ac_*.csv`): dropping a tweak's
+> same-archetype controls (section P's text-based labels) moves its estimate by −0.01
+> calibrated SEs on average [−0.11, 0.09] across the 29 eligible tweaks (no systematic pull
+> toward zero). Single tweaks move by up to 0.7, with signs differing by archetype. Refitting
+> the placebos the same way leaves the factors inside their intervals (4.36 / 2.74 against 4.10 /
+> 2.67). The same-color control rule is unchanged.
+
+The control-group rule itself (`control_cards`) needs no edit on this evidence. The stale
+`n_control_cards` (PLAN item 23) is a data-file note, not a SPIROMETRY.md fact, until Phil
+decides which count is meant.
+
+### Privacy check, files and runtime
+
+`ac_archetype_controls.py --privacy`: all seven `ac_*.csv` pass `export.check_output`, with no
+run, token, uploader or hash column. Tables are card-level and aggregate only.
+
+Runtime:
+- `--mates` 73 s and `--time` 35 s.
+- `--part 1` 34 min (1,035 fits). Its first attempt stopped at the gate after 15 min (see
+  Checks).
+- `--part 2` 25 min (714 fits: 672 refits, 18 gates and the 24 over-50% fits, which that run
+  refit against the rule; see below).
+- `--part 3` a few seconds.
+
+Two things went wrong in part 2:
+- **The table step crashed.** The first part 2 run finished its fits, then hit a column-name
+  bug in that step, so it was rerun.
+- **The 50% rule wasn't applied on the first pass.** The 24 over-50% fits were refit, against
+  the rule. That run's summary was printed and seen before the bug was noticed. It used 173 /
+  198 refit pairs: MP1 +0.09 [−0.17, 0.73], MP2 −0.05 [−0.22, 0.32], so the rule read "no
+  reading" there as well. `finish_part2` now puts those fits back on their saved fits (from the
+  cached fit rows: `AC_CACHE`, `--part 2 --finish`), and `part2` skips them. The tables above
+  follow the rule. Part 3's verdict counts came out the same in both versions.
